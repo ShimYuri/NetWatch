@@ -3,6 +3,9 @@ import { getDevices } from './api/deviceApi'
 import type { Device } from './types/device'
 import './App.css'
 
+import StatusSummary from './components/dashboard/StatusSummary'
+
+
 function App() {
   const [devices, setDevices] = useState<Device[]>([])
   const [loading, setLoading] = useState(true)
@@ -36,6 +39,8 @@ function App() {
     <main>
       <h1>NetWatch</h1>
       <p>실시간 네트워크 관제 시스템</p>
+
+      <StatusSummary devices={devices} />
 
       <h2>Devices</h2>
 
