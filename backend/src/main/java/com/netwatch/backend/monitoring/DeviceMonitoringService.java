@@ -13,13 +13,16 @@ public class DeviceMonitoringService {
 
     private final DeviceRepository deviceRepository;
     private final PingCollector pingCollector;
+    private final DeviceStatusEvaluator deviceStatusEvaluator;
 
     public DeviceMonitoringService(
             DeviceRepository deviceRepository,
-            PingCollector pingCollector
+            PingCollector pingCollector,
+            DeviceStatusEvaluator deviceStatusEvaluator
     ) {
         this.deviceRepository = deviceRepository;
         this.pingCollector = pingCollector;
+        this.deviceStatusEvaluator = deviceStatusEvaluator;
     }
 
     @Transactional
@@ -35,19 +38,26 @@ public class DeviceMonitoringService {
                             monitoringDevice.getIpAddress()
                     );
 
-            DeviceStatus deviceStatus =
-                    pingResult.reachable()
-                            ? DeviceStatus.ONLINE
-                            : DeviceStatus.OFFLINE;
+            DeviceStatus previousStatus =
+                    monitoringDevice.getStatus();
 
-            monitoringDevice.updateStatus(deviceStatus);
+            DeviceStatus evaluatedStatus =
+                    deviceStatusEvaluator.evaluateStatus(
+                            monitoringDevice,
+                            pingResult
+                    );
+
+            if (previousStatus != evaluatedStatus) {
+                monitoringDevice.updateStatus(evaluatedStatus);
+            }
 
             System.out.printf(
-                    "[PING] %s (%s) → %s / %s ms%n",
+                    "[PING] %s (%s) -> reachable=%s / latency=%s ms / status=%s%n",
                     monitoringDevice.getName(),
                     monitoringDevice.getIpAddress(),
-                    deviceStatus,
-                    pingResult.latencyMs()
+                    pingResult.reachable(),
+                    pingResult.latencyMs(),
+                    evaluatedStatus
             );
         }
     }

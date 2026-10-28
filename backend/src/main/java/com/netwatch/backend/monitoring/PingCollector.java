@@ -13,7 +13,7 @@ public class PingCollector {
 
     private static final Pattern LATENCY_PATTERN =
             Pattern.compile(
-                    "(?:time|시간)[=<]\\s*(\\d+)\\s*ms",
+                    "[=<]\\s*(\\d+)\\s*ms",
                     Pattern.CASE_INSENSITIVE
             );
 
