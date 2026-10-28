@@ -3,6 +3,7 @@ package com.netwatch.backend.monitoring;
 import com.netwatch.backend.device.Device;
 import com.netwatch.backend.device.DeviceRepository;
 import com.netwatch.backend.device.DeviceStatus;
+import com.netwatch.backend.event.MonitoringEventService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,15 +15,18 @@ public class DeviceMonitoringService {
     private final DeviceRepository deviceRepository;
     private final PingCollector pingCollector;
     private final DeviceStatusEvaluator deviceStatusEvaluator;
+    private final MonitoringEventService monitoringEventService;
 
     public DeviceMonitoringService(
             DeviceRepository deviceRepository,
             PingCollector pingCollector,
-            DeviceStatusEvaluator deviceStatusEvaluator
+            DeviceStatusEvaluator deviceStatusEvaluator,
+            MonitoringEventService monitoringEventService
     ) {
         this.deviceRepository = deviceRepository;
         this.pingCollector = pingCollector;
         this.deviceStatusEvaluator = deviceStatusEvaluator;
+        this.monitoringEventService = monitoringEventService;
     }
 
     @Transactional
@@ -48,6 +52,22 @@ public class DeviceMonitoringService {
                     );
 
             if (previousStatus != evaluatedStatus) {
+
+                if (evaluatedStatus == DeviceStatus.OFFLINE) {
+                    monitoringEventService.recordDeviceDown(
+                            monitoringDevice
+                    );
+                }
+
+                if (
+                        previousStatus == DeviceStatus.OFFLINE
+                                && evaluatedStatus == DeviceStatus.ONLINE
+                ) {
+                    monitoringEventService.recordDeviceRecovery(
+                            monitoringDevice
+                    );
+                }
+
                 monitoringDevice.updateStatus(evaluatedStatus);
             }
 
