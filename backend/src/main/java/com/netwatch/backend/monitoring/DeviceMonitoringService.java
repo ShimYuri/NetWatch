@@ -4,6 +4,7 @@ import com.netwatch.backend.device.Device;
 import com.netwatch.backend.device.DeviceRepository;
 import com.netwatch.backend.device.DeviceStatus;
 import com.netwatch.backend.event.MonitoringEventService;
+import com.netwatch.backend.metric.DeviceMetricService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,17 +17,20 @@ public class DeviceMonitoringService {
     private final PingCollector pingCollector;
     private final DeviceStatusEvaluator deviceStatusEvaluator;
     private final MonitoringEventService monitoringEventService;
+    private final DeviceMetricService deviceMetricService;
 
     public DeviceMonitoringService(
             DeviceRepository deviceRepository,
             PingCollector pingCollector,
             DeviceStatusEvaluator deviceStatusEvaluator,
-            MonitoringEventService monitoringEventService
+            MonitoringEventService monitoringEventService,
+            DeviceMetricService deviceMetricService
     ) {
         this.deviceRepository = deviceRepository;
         this.pingCollector = pingCollector;
         this.deviceStatusEvaluator = deviceStatusEvaluator;
         this.monitoringEventService = monitoringEventService;
+        this.deviceMetricService = deviceMetricService;
     }
 
     @Transactional
@@ -41,6 +45,11 @@ public class DeviceMonitoringService {
                     pingCollector.ping(
                             monitoringDevice.getIpAddress()
                     );
+
+            deviceMetricService.recordMetric(
+                    monitoringDevice,
+                    pingResult
+            );
 
             DeviceStatus previousStatus =
                     monitoringDevice.getStatus();
