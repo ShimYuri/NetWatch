@@ -95,6 +95,10 @@ public class Device {
         return status;
     }
 
+    public void updateStatus(DeviceStatus deviceStatus) {
+        this.status = deviceStatus;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }

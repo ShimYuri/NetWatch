@@ -18,42 +18,42 @@ public class DataInitializer {
                 return;
             }
 
-            Device router = new Device(
-                    "R1",
+            Device mainRouter = new Device(
+                    "Main Router",
                     DeviceType.ROUTER,
                     "192.168.0.1",
-                    "router-01",
+                    "main-router",
                     false
             );
 
-            Device switch1 = new Device(
-                    "SW1",
+            Device coreSwitch = new Device(
+                    "Core Switch",
                     DeviceType.SWITCH,
                     "192.168.0.10",
-                    "switch-01",
+                    "core-switch",
                     false
             );
 
-            Device switch2 = new Device(
-                    "SW2",
+            Device accessSwitch = new Device(
+                    "Access Switch",
                     DeviceType.SWITCH,
                     "192.168.0.11",
-                    "switch-02",
+                    "access-switch",
                     false
             );
 
-            Device server = new Device(
-                    "SERVER01",
+            Device monitoringServer = new Device(
+                    "Monitoring Server",
                     DeviceType.SERVER,
                     "192.168.0.20",
-                    "server-01",
+                    "monitoring-server",
                     false
             );
 
-            deviceRepository.save(router);
-            deviceRepository.save(switch1);
-            deviceRepository.save(switch2);
-            deviceRepository.save(server);
+            deviceRepository.save(mainRouter);
+            deviceRepository.save(coreSwitch);
+            deviceRepository.save(accessSwitch);
+            deviceRepository.save(monitoringServer);
         };
     }
 }
