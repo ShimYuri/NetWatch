@@ -1,23 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
 import { Client } from '@stomp/stompjs'
 import type {
+  DeviceMetricMessage,
   DeviceStatusMessage,
   SocketConnectionStatus,
 } from '../types/monitoring'
 
-export const useMonitoringSocket = (
+interface MonitoringSocketHandlers {
   onDeviceStatusMessage: (
     deviceStatusMessage: DeviceStatusMessage
-  ) => void,
-) => {
+  ) => void
+
+  onDeviceMetricMessage: (
+    deviceMetricMessage: DeviceMetricMessage
+  ) => void
+}
+
+export const useMonitoringSocket = ({
+  onDeviceStatusMessage,
+  onDeviceMetricMessage,
+}: MonitoringSocketHandlers) => {
   const [connectionStatus, setConnectionStatus] =
     useState<SocketConnectionStatus>('CONNECTING')
 
-  const messageHandlerRef = useRef(onDeviceStatusMessage)
+  const deviceStatusHandlerRef =
+    useRef(onDeviceStatusMessage)
+
+  const deviceMetricHandlerRef =
+    useRef(onDeviceMetricMessage)
 
   useEffect(() => {
-    messageHandlerRef.current = onDeviceStatusMessage
+    deviceStatusHandlerRef.current =
+      onDeviceStatusMessage
   }, [onDeviceStatusMessage])
+
+  useEffect(() => {
+    deviceMetricHandlerRef.current =
+      onDeviceMetricMessage
+  }, [onDeviceMetricMessage])
 
   useEffect(() => {
     const webSocketProtocol =
@@ -46,8 +66,22 @@ export const useMonitoringSocket = (
               receivedMessage.body,
             ) as DeviceStatusMessage
 
-          messageHandlerRef.current(
+          deviceStatusHandlerRef.current(
             deviceStatusMessage,
+          )
+        },
+      )
+
+      stompClient.subscribe(
+        '/topic/metrics',
+        receivedMessage => {
+          const deviceMetricMessage =
+            JSON.parse(
+              receivedMessage.body,
+            ) as DeviceMetricMessage
+
+          deviceMetricHandlerRef.current(
+            deviceMetricMessage,
           )
         },
       )
