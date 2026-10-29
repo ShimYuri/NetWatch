@@ -18,19 +18,22 @@ public class DeviceMonitoringService {
     private final DeviceStatusEvaluator deviceStatusEvaluator;
     private final MonitoringEventService monitoringEventService;
     private final DeviceMetricService deviceMetricService;
+    private final DevicePacketLossTracker devicePacketLossTracker;
 
     public DeviceMonitoringService(
             DeviceRepository deviceRepository,
             PingCollector pingCollector,
             DeviceStatusEvaluator deviceStatusEvaluator,
             MonitoringEventService monitoringEventService,
-            DeviceMetricService deviceMetricService
+            DeviceMetricService deviceMetricService,
+            DevicePacketLossTracker devicePacketLossTracker
     ) {
         this.deviceRepository = deviceRepository;
         this.pingCollector = pingCollector;
         this.deviceStatusEvaluator = deviceStatusEvaluator;
         this.monitoringEventService = monitoringEventService;
         this.deviceMetricService = deviceMetricService;
+        this.devicePacketLossTracker = devicePacketLossTracker;
     }
 
     @Transactional
@@ -46,9 +49,16 @@ public class DeviceMonitoringService {
                             monitoringDevice.getIpAddress()
                     );
 
+            double packetLossPercent =
+                    devicePacketLossTracker.recordAndCalculatePacketLoss(
+                            monitoringDevice.getId(),
+                            pingResult.reachable()
+                    );
+
             deviceMetricService.recordMetric(
                     monitoringDevice,
-                    pingResult
+                    pingResult,
+                    packetLossPercent
             );
 
             DeviceStatus previousStatus =
@@ -81,11 +91,12 @@ public class DeviceMonitoringService {
             }
 
             System.out.printf(
-                    "[PING] %s (%s) -> reachable=%s / latency=%s ms / status=%s%n",
+                    "[PING] %s (%s) -> reachable=%s / latency=%s ms / packetLoss=%.1f%% / status=%s%n",
                     monitoringDevice.getName(),
                     monitoringDevice.getIpAddress(),
                     pingResult.reachable(),
                     pingResult.latencyMs(),
+                    packetLossPercent,
                     evaluatedStatus
             );
         }

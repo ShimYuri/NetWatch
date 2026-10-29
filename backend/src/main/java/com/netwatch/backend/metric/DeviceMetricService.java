@@ -29,7 +29,8 @@ public class DeviceMetricService {
     @Transactional
     public void recordMetric(
             Device monitoringDevice,
-            PingResult pingResult
+            PingResult pingResult,
+            double packetLossPercent
     ) {
 
         if (!shouldSaveMetric(monitoringDevice.getId())) {
@@ -40,7 +41,8 @@ public class DeviceMetricService {
                 new DeviceMetric(
                         monitoringDevice,
                         pingResult.reachable(),
-                        pingResult.latencyMs()
+                        pingResult.latencyMs(),
+                        packetLossPercent
                 );
 
         deviceMetricRepository.save(deviceMetric);

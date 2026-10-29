@@ -23,6 +23,9 @@ public class DeviceMetric {
     @Column(name = "latency_ms")
     private Long latencyMs;
 
+    @Column(name = "packet_loss_percent")
+    private Double packetLossPercent;
+
     @Column(name = "collected_at", nullable = false)
     private LocalDateTime collectedAt;
 
@@ -32,11 +35,13 @@ public class DeviceMetric {
     public DeviceMetric(
             Device device,
             boolean reachable,
-            Long latencyMs
+            Long latencyMs,
+            Double packetLossPercent
     ) {
         this.device = device;
         this.reachable = reachable;
         this.latencyMs = latencyMs;
+        this.packetLossPercent = packetLossPercent;
         this.collectedAt = LocalDateTime.now();
     }
 
@@ -59,4 +64,9 @@ public class DeviceMetric {
     public LocalDateTime getCollectedAt() {
         return collectedAt;
     }
+
+    public Double getPacketLossPercent() {
+        return packetLossPercent;
+    }
+
 }
