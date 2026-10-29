@@ -1,6 +1,7 @@
 package com.netwatch.backend.event;
 
 import com.netwatch.backend.device.Device;
+import com.netwatch.backend.websocket.MonitoringEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,11 +11,14 @@ import java.time.LocalDateTime;
 public class MonitoringEventService {
 
     private final MonitoringEventRepository monitoringEventRepository;
+    private final MonitoringEventPublisher monitoringEventPublisher;
 
     public MonitoringEventService(
-            MonitoringEventRepository monitoringEventRepository
+            MonitoringEventRepository monitoringEventRepository,
+            MonitoringEventPublisher monitoringEventPublisher
     ) {
         this.monitoringEventRepository = monitoringEventRepository;
+        this.monitoringEventPublisher = monitoringEventPublisher;
     }
 
     @Transactional
@@ -42,7 +46,14 @@ public class MonitoringEventService {
                                 + " 장비에 연결할 수 없습니다."
                 );
 
-        monitoringEventRepository.save(deviceDownEvent);
+        // 저장 후 생성된 ID까지 포함한 Entity를 받는다.
+        MonitoringEvent savedDeviceDownEvent =
+                monitoringEventRepository.save(deviceDownEvent);
+
+        // 장애 발생 사실을 WebSocket으로 전달한다.
+        monitoringEventPublisher.publishMonitoringEvent(
+                savedDeviceDownEvent
+        );
     }
 
     @Transactional
@@ -54,10 +65,18 @@ public class MonitoringEventService {
                         EventType.DEVICE_DOWN,
                         MonitoringEventStatus.ACTIVE
                 )
-                .ifPresent(activeDeviceDownEvent ->
-                        activeDeviceDownEvent.recover(
-                                LocalDateTime.now()
-                        )
-                );
+                .ifPresent(activeDeviceDownEvent -> {
+
+                    // 기존 ACTIVE 장애 이벤트를 RECOVERED 상태로 변경
+                    activeDeviceDownEvent.recover(
+                            LocalDateTime.now()
+                    );
+
+                    // 변경된 동일 이벤트를 다시 전송한다.
+                    // 프론트에서는 eventId를 기준으로 기존 항목을 갱신할 수 있다.
+                    monitoringEventPublisher.publishMonitoringEvent(
+                            activeDeviceDownEvent
+                    );
+                });
     }
 }

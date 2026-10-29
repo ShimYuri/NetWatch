@@ -6,6 +6,7 @@ import com.netwatch.backend.device.DeviceStatus;
 import com.netwatch.backend.event.MonitoringEventService;
 import com.netwatch.backend.metric.DeviceMetricService;
 import com.netwatch.backend.websocket.DeviceStatusPublisher;
+import com.netwatch.backend.websocket.DeviceMetricPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ public class DeviceMonitoringService {
     private final DeviceMetricService deviceMetricService;
     private final DevicePacketLossTracker devicePacketLossTracker;
     private final DeviceStatusPublisher deviceStatusPublisher;
+    private final DeviceMetricPublisher deviceMetricPublisher;
 
     public DeviceMonitoringService(
             DeviceRepository deviceRepository,
@@ -30,7 +32,8 @@ public class DeviceMonitoringService {
             MonitoringEventService monitoringEventService,
             DeviceMetricService deviceMetricService,
             DevicePacketLossTracker devicePacketLossTracker,
-            DeviceStatusPublisher deviceStatusPublisher
+            DeviceStatusPublisher deviceStatusPublisher,
+            DeviceMetricPublisher deviceMetricPublisher
     ) {
         this.deviceRepository = deviceRepository;
         this.pingCollector = pingCollector;
@@ -39,6 +42,7 @@ public class DeviceMonitoringService {
         this.deviceMetricService = deviceMetricService;
         this.devicePacketLossTracker = devicePacketLossTracker;
         this.deviceStatusPublisher = deviceStatusPublisher;
+        this.deviceMetricPublisher = deviceMetricPublisher;
     }
 
     @Transactional
@@ -61,6 +65,12 @@ public class DeviceMonitoringService {
                     );
 
             deviceMetricService.recordMetric(
+                    monitoringDevice,
+                    pingResult,
+                    packetLossResult.packetLossPercent()
+            );
+
+            deviceMetricPublisher.publishDeviceMetric(
                     monitoringDevice,
                     pingResult,
                     packetLossResult.packetLossPercent()
