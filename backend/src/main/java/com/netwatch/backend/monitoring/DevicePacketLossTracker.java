@@ -15,7 +15,7 @@ public class DevicePacketLossTracker {
     private final Map<Long, Deque<Boolean>> reachabilityHistoryByDevice =
             new ConcurrentHashMap<>();
 
-    public double recordAndCalculatePacketLoss(
+    public PacketLossResult recordAndCalculatePacketLoss(
             Long deviceId,
             boolean reachable
     ) {
@@ -42,10 +42,14 @@ public class DevicePacketLossTracker {
                             .filter(pingSucceeded -> !pingSucceeded)
                             .count();
 
-            return (
+            double packetLossPercent =
                     failedPingCount
                             * 100.0
-                            / reachabilityHistory.size()
+                            / reachabilityHistory.size();
+
+            return new PacketLossResult(
+                    packetLossPercent,
+                    reachabilityHistory.size()
             );
         }
     }

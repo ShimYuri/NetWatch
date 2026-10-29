@@ -49,7 +49,7 @@ public class DeviceMonitoringService {
                             monitoringDevice.getIpAddress()
                     );
 
-            double packetLossPercent =
+            PacketLossResult packetLossResult =
                     devicePacketLossTracker.recordAndCalculatePacketLoss(
                             monitoringDevice.getId(),
                             pingResult.reachable()
@@ -58,7 +58,7 @@ public class DeviceMonitoringService {
             deviceMetricService.recordMetric(
                     monitoringDevice,
                     pingResult,
-                    packetLossPercent
+                    packetLossResult.packetLossPercent()
             );
 
             DeviceStatus previousStatus =
@@ -67,7 +67,8 @@ public class DeviceMonitoringService {
             DeviceStatus evaluatedStatus =
                     deviceStatusEvaluator.evaluateStatus(
                             monitoringDevice,
-                            pingResult
+                            pingResult,
+                            packetLossResult
                     );
 
             if (previousStatus != evaluatedStatus) {
@@ -80,7 +81,7 @@ public class DeviceMonitoringService {
 
                 if (
                         previousStatus == DeviceStatus.OFFLINE
-                                && evaluatedStatus == DeviceStatus.ONLINE
+                                && evaluatedStatus != DeviceStatus.OFFLINE
                 ) {
                     monitoringEventService.recordDeviceRecovery(
                             monitoringDevice
@@ -96,7 +97,7 @@ public class DeviceMonitoringService {
                     monitoringDevice.getIpAddress(),
                     pingResult.reachable(),
                     pingResult.latencyMs(),
-                    packetLossPercent,
+                    packetLossResult.packetLossPercent(),
                     evaluatedStatus
             );
         }
