@@ -2,9 +2,10 @@ package com.netwatch.backend.event;
 
 import com.netwatch.backend.device.Device;
 import com.netwatch.backend.websocket.MonitoringEventPublisher;
+import com.netwatch.backend.event.dto.MonitoringEventResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.util.List;
 import java.time.LocalDateTime;
 
 @Service
@@ -78,5 +79,17 @@ public class MonitoringEventService {
                             activeDeviceDownEvent
                     );
                 });
+    }
+
+    @Transactional(readOnly = true)
+    public List<MonitoringEventResponse> getRecentEvents() {
+
+        // 최근 이벤트를 DB에서 조회한다.
+        // 이후 Entity 목록을 REST 응답 DTO 목록으로 변환한다.
+        return monitoringEventRepository
+                .findTop20ByOrderByStartedAtDesc()
+                .stream()
+                .map(MonitoringEventResponse::from)
+                .toList();
     }
 }
