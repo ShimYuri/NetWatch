@@ -5,8 +5,10 @@ import com.netwatch.backend.device.DeviceRepository;
 import com.netwatch.backend.device.DeviceStatus;
 import com.netwatch.backend.event.MonitoringEventService;
 import com.netwatch.backend.metric.DeviceMetricService;
+import com.netwatch.backend.websocket.DeviceStatusPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.List;
 
@@ -19,6 +21,7 @@ public class DeviceMonitoringService {
     private final MonitoringEventService monitoringEventService;
     private final DeviceMetricService deviceMetricService;
     private final DevicePacketLossTracker devicePacketLossTracker;
+    private final DeviceStatusPublisher deviceStatusPublisher;
 
     public DeviceMonitoringService(
             DeviceRepository deviceRepository,
@@ -26,7 +29,8 @@ public class DeviceMonitoringService {
             DeviceStatusEvaluator deviceStatusEvaluator,
             MonitoringEventService monitoringEventService,
             DeviceMetricService deviceMetricService,
-            DevicePacketLossTracker devicePacketLossTracker
+            DevicePacketLossTracker devicePacketLossTracker,
+            DeviceStatusPublisher deviceStatusPublisher
     ) {
         this.deviceRepository = deviceRepository;
         this.pingCollector = pingCollector;
@@ -34,6 +38,7 @@ public class DeviceMonitoringService {
         this.monitoringEventService = monitoringEventService;
         this.deviceMetricService = deviceMetricService;
         this.devicePacketLossTracker = devicePacketLossTracker;
+        this.deviceStatusPublisher = deviceStatusPublisher;
     }
 
     @Transactional
@@ -89,6 +94,12 @@ public class DeviceMonitoringService {
                 }
 
                 monitoringDevice.updateStatus(evaluatedStatus);
+
+                deviceStatusPublisher.publishDeviceStatusChange(
+                        monitoringDevice,
+                        pingResult,
+                        packetLossResult.packetLossPercent()
+                );
             }
 
             System.out.printf(

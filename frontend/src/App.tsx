@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { getDevices } from './api/deviceApi'
 import type { Device } from './types/device'
+import { useMonitoringSocket } from './hooks/useMonitoringSocket'
+import type { DeviceStatusMessage } from './types/monitoring'
 import './App.css'
 
 import StatusSummary from './components/dashboard/StatusSummary'
@@ -10,6 +12,37 @@ function App() {
   const [devices, setDevices] = useState<Device[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const handleDeviceStatusMessage =
+    useCallback(
+      (
+        deviceStatusMessage: DeviceStatusMessage,
+      ) => {
+        setDevices(currentDevices =>
+          currentDevices.map(device => {
+            if (
+              device.id
+              !== deviceStatusMessage.deviceId
+            ) {
+              return device
+            }
+
+            return {
+              ...device,
+              status: deviceStatusMessage.status,
+              updatedAt:
+                deviceStatusMessage.statusChangedAt,
+            }
+          }),
+        )
+      },
+      [],
+    )
+
+  const socketConnectionStatus =
+    useMonitoringSocket(
+      handleDeviceStatusMessage,
+    )
 
   useEffect(() => {
     const fetchDevices = async () => {
@@ -40,6 +73,10 @@ function App() {
       <h1>NetWatch</h1>
       <p>실시간 네트워크 관제 시스템</p>
 
+      <p>
+        WebSocket: {socketConnectionStatus}
+      </p>
+      
       <StatusSummary devices={devices} />
 
       <h2>Devices</h2>
