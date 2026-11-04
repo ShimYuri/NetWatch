@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useState,
 } from 'react'
@@ -9,16 +10,101 @@ import {
 } from 'react-router-dom'
 
 import { getDevice } from '../api/deviceApi'
+import { getDeviceMetrics } from '../api/metricApi'
+
 import type { Device } from '../types/device'
+
+import type {
+  DeviceMetricChartPoint,
+  DeviceMetricMessage,
+  DeviceStatusMessage,
+} from '../types/monitoring'
+
+import { useMonitoringSocket } from '../hooks/useMonitoringSocket'
+
+import { LiveMetricChart } from '../components/monitoring/LiveMetricChart'
+
+
+// REST Metric과 WebSocket Metric을
+// Recharts에서 사용할 데이터 구조로 변환한다.
+const toMetricChartPoint = (
+  deviceMetric: DeviceMetricMessage,
+): DeviceMetricChartPoint => {
+  return {
+    collectedAt:
+      deviceMetric.collectedAt,
+
+    time:
+      new Date(
+        deviceMetric.collectedAt,
+      ).toLocaleTimeString(),
+
+    latencyMs:
+      deviceMetric.latencyMs,
+
+    packetLossPercent:
+      deviceMetric.packetLossPercent,
+  }
+}
+
+
+// 과거 Metric과 실시간 Metric을 합치고
+// 최근 60개만 유지한다.
+const mergeMetricHistory = (
+  ...metricLists: DeviceMetricChartPoint[][]
+): DeviceMetricChartPoint[] => {
+  const metricsByCollectedAt =
+    new Map<string, DeviceMetricChartPoint>()
+
+  metricLists.forEach(metricList => {
+    metricList.forEach(metric => {
+      // 같은 시간의 데이터가 들어오면 최신 값으로 교체한다.
+      metricsByCollectedAt.set(
+        metric.collectedAt,
+        metric,
+      )
+    })
+  })
+
+  return Array.from(
+    metricsByCollectedAt.values(),
+  )
+    .sort(
+      (firstMetric, secondMetric) =>
+        new Date(
+          firstMetric.collectedAt,
+        ).getTime()
+        - new Date(
+          secondMetric.collectedAt,
+        ).getTime(),
+    )
+    // 가장 최근 60개만 차트에 유지한다.
+    .slice(-60)
+}
 
 
 function DeviceDetailPage() {
-  // /devices/:deviceId에서 deviceId 부분을 가져온다.
   const { deviceId } =
     useParams<{ deviceId: string }>()
 
+  // URL parameter는 문자열이므로 숫자로 변환한다.
+  const parsedDeviceId =
+    Number(deviceId)
+
+  const hasValidDeviceId =
+    deviceId !== undefined
+    && Number.isInteger(parsedDeviceId)
+    && parsedDeviceId > 0
+
+
   const [device, setDevice] =
     useState<Device | null>(null)
+
+  const [
+    metricHistory,
+    setMetricHistory,
+  ] =
+    useState<DeviceMetricChartPoint[]>([])
 
   const [loading, setLoading] =
     useState(true)
@@ -27,22 +113,93 @@ function DeviceDetailPage() {
     useState<string | null>(null)
 
 
+  // --------------------------------------------------
+  // 실시간 장비 상태 변경 처리
+  // --------------------------------------------------
+
+  const handleDeviceStatusMessage =
+    useCallback(
+      (
+        deviceStatusMessage:
+          DeviceStatusMessage,
+      ) => {
+        setDevice(currentDevice => {
+          if (
+            !currentDevice
+            || currentDevice.id
+              !== deviceStatusMessage.deviceId
+          ) {
+            return currentDevice
+          }
+
+          // 현재 상세 화면의 장비 상태만 갱신한다.
+          return {
+            ...currentDevice,
+            status:
+              deviceStatusMessage.status,
+            updatedAt:
+              deviceStatusMessage.statusChangedAt,
+          }
+        })
+      },
+      [],
+    )
+
+
+  // --------------------------------------------------
+  // 실시간 Metric 처리
+  // --------------------------------------------------
+
+  const handleDeviceMetricMessage =
+    useCallback(
+      (
+        deviceMetricMessage:
+          DeviceMetricMessage,
+      ) => {
+        // 현재 보고 있는 장비의 Metric만 사용한다.
+        if (
+          deviceMetricMessage.deviceId
+          !== parsedDeviceId
+        ) {
+          return
+        }
+
+        const newMetricPoint =
+          toMetricChartPoint(
+            deviceMetricMessage,
+          )
+
+        setMetricHistory(
+          currentHistory =>
+            mergeMetricHistory(
+              currentHistory,
+              [newMetricPoint],
+            ),
+        )
+      },
+      [parsedDeviceId],
+    )
+
+
+  // 상세 페이지에서는 현재
+  // Device 상태와 Metric만 구독해 사용한다.
+  const socketConnectionStatus =
+    useMonitoringSocket({
+      onDeviceStatusMessage:
+        handleDeviceStatusMessage,
+
+      onDeviceMetricMessage:
+        handleDeviceMetricMessage,
+    })
+
+
+  // --------------------------------------------------
+  // 장비 기본 정보 조회
+  // --------------------------------------------------
+
   useEffect(() => {
     const loadDevice = async () => {
-      // URL에 deviceId가 없는 경우 요청할 수 없으므로 종료한다.
-      if (!deviceId) {
-        setError(
-          '장비 ID를 확인할 수 없습니다.',
-        )
-        setLoading(false)
-        return
-      }
-
-      // URL에서 가져온 값은 문자열이므로 number로 변환한다.
-      const parsedDeviceId =
-        Number(deviceId)
-
-      if (Number.isNaN(parsedDeviceId)) {
+      if (!hasValidDeviceId) {
         setError(
           '올바르지 않은 장비 ID입니다.',
         )
@@ -51,9 +208,10 @@ function DeviceDetailPage() {
       }
 
       try {
-        // 해당 ID의 장비 정보를 백엔드에서 조회한다.
         const fetchedDevice =
-          await getDevice(parsedDeviceId)
+          await getDevice(
+            parsedDeviceId,
+          )
 
         setDevice(fetchedDevice)
       } catch (error) {
@@ -71,10 +229,60 @@ function DeviceDetailPage() {
     }
 
     void loadDevice()
-  }, [deviceId])
+  }, [
+    hasValidDeviceId,
+    parsedDeviceId,
+  ])
 
 
-  // 모든 Hook 호출이 끝난 뒤 조건부 return을 사용한다.
+  // --------------------------------------------------
+  // DB에 저장된 기존 Metric 이력 조회
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const loadMetricHistory =
+      async () => {
+        if (!hasValidDeviceId) {
+          return
+        }
+
+        try {
+          const fetchedMetrics =
+            await getDeviceMetrics(
+              parsedDeviceId,
+            )
+
+          const fetchedMetricHistory =
+            fetchedMetrics.map(
+              toMetricChartPoint,
+            )
+
+          setMetricHistory(
+            currentHistory =>
+              // REST 요청 중 WebSocket Metric이 들어왔을 수도 있으므로
+              // 기존 실시간 데이터를 함께 병합한다.
+              mergeMetricHistory(
+                fetchedMetricHistory,
+                currentHistory,
+              ),
+          )
+        } catch (error) {
+          console.error(
+            'Metric 이력을 불러오지 못했습니다.',
+            error,
+          )
+        }
+      }
+
+    void loadMetricHistory()
+  }, [
+    hasValidDeviceId,
+    parsedDeviceId,
+  ])
+
+
+  // React Hook은 조건부 return보다 위에서
+  // 항상 동일한 순서로 호출되어야 한다.
   if (loading) {
     return (
       <div>
@@ -82,6 +290,7 @@ function DeviceDetailPage() {
       </div>
     )
   }
+
 
   if (error) {
     return (
@@ -95,10 +304,13 @@ function DeviceDetailPage() {
     )
   }
 
+
   if (!device) {
     return (
       <main>
-        <p>장비 정보가 없습니다.</p>
+        <p>
+          장비 정보가 없습니다.
+        </p>
 
         <Link to="/">
           대시보드로 돌아가기
@@ -110,15 +322,17 @@ function DeviceDetailPage() {
 
   return (
     <main>
-      {/* 대시보드로 돌아가는 임시 네비게이션 */}
       <Link to="/">
         ← Dashboard
       </Link>
 
+
       <h1>{device.name}</h1>
 
       <p>
-        장비 상세 관제
+        WebSocket:
+        {' '}
+        {socketConnectionStatus}
       </p>
 
 
@@ -157,15 +371,11 @@ function DeviceDetailPage() {
       </section>
 
 
-      {/*
-        다음 단계에서 여기에 추가할 영역:
-
-        - Latency
-        - Packet Loss
-        - 실시간 Metric 차트
-        - 장비 이벤트 이력
-        - Interface 정보
-      */}
+      {/* DB Metric 이력 위에 WebSocket Metric을 계속 이어 붙인다. */}
+      <LiveMetricChart
+        deviceName={device.name}
+        metricHistory={metricHistory}
+      />
     </main>
   )
 }
