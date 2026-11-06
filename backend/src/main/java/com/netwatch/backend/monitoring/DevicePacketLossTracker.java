@@ -10,10 +10,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class DevicePacketLossTracker {
 
-    private static final int PACKET_LOSS_SAMPLE_SIZE = 10;
+    private static final int PACKET_LOSS_SAMPLE_SIZE = 100;
 
     private final Map<Long, Deque<Boolean>> reachabilityHistoryByDevice =
             new ConcurrentHashMap<>();
+
+    public void forget(Long deviceId) { reachabilityHistoryByDevice.remove(deviceId); }
 
     public PacketLossResult recordAndCalculatePacketLoss(
             Long deviceId,
