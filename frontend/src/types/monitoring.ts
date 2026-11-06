@@ -1,59 +1,55 @@
-import type { DeviceStatus } from './device'
+import type { CollectionMode, DeviceStatus } from './device'
 
 export interface DeviceStatusMessage {
-    deviceId: number
-    deviceName: string
-    status: DeviceStatus
-    reachable: boolean
-    latencyMs: number | null
-    packetLossPercent: number
-    statusChangedAt: string
+  deviceId: number
+  deviceName: string
+  status: DeviceStatus
+  reachable: boolean
+  latencyMs: number | null
+  packetLossPercent: number
+  statusChangedAt: string
 }
-
 export interface DeviceMetricMessage {
-    deviceId: number
-    deviceName: string
-    reachable: boolean
-    latencyMs: number | null
-    packetLossPercent: number
-    collectedAt: string
+  deviceId: number
+  deviceName: string
+  reachable: boolean
+  latencyMs: number | null
+  packetLossPercent: number
+  collectedAt: string
+  cpuPercent: number | null
+  memoryPercent: number | null
+  networkInMbps: number | null
+  networkOutMbps: number | null
+  dataSource: CollectionMode
 }
-
 export interface DeviceMetricChartPoint {
-    collectedAt: string
-    time: string
-    latencyMs: number | null
-    packetLossPercent: number
+  collectedAt: string
+  time: string
+  latencyMs: number | null
+  packetLossPercent: number
+  cpuPercent?: number | null
+  memoryPercent?: number | null
+  networkInMbps?: number | null
+  networkOutMbps?: number | null
 }
-
-export type SocketConnectionStatus =
-    | 'CONNECTING'
-    | 'CONNECTED'
-    | 'RECONNECTING'
-    | 'DISCONNECTED'
-
-export type MonitoringEventType =
-    | 'DEVICE_DOWN'
-
-export type MonitoringEventSeverity =
-    | 'INFO'
-    | 'WARNING'
-    | 'CRITICAL'
-
-export type MonitoringEventStatus =
-    | 'ACTIVE'
-    | 'RECOVERED'
-
-// 백엔드 MonitoringEventMessage와 동일한 구조
+export type SocketConnectionStatus = 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'
+export type MonitoringEventType = 'DEVICE_DOWN' | 'CPU_HIGH' | 'MEMORY_HIGH' | 'LATENCY_HIGH' | 'PACKET_LOSS_HIGH' | 'STATUS_CHANGED'
+export type MonitoringEventSeverity = 'INFO' | 'WARNING' | 'CRITICAL'
+export type MonitoringEventStatus = 'ACTIVE' | 'RECOVERED'
 export interface MonitoringEventMessage {
-    eventId: number
-    deviceId: number
-    deviceName: string
-    eventType: MonitoringEventType
-    severity: MonitoringEventSeverity
-    eventStatus: MonitoringEventStatus
-    message: string
-    startedAt: string
-    recoveredAt: string | null
-    durationSeconds: number | null
+  eventId: number
+  deviceId: number
+  deviceName: string
+  eventType: MonitoringEventType
+  severity: MonitoringEventSeverity
+  eventStatus: MonitoringEventStatus
+  message: string
+  startedAt: string
+  recoveredAt: string | null
+  durationSeconds: number | null
+  dataSource: CollectionMode
+}
+export interface InventoryMessage {
+  deviceId: number
+  action: 'CREATED' | 'UPDATED' | 'DELETED'
 }

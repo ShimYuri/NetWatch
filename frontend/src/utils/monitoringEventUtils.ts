@@ -1,41 +1,16 @@
-import type {
-  MonitoringEventMessage,
-} from '../types/monitoring'
+import type { MonitoringEventMessage } from '../types/monitoring'
 
-
-// REST 이벤트 이력과 WebSocket 실시간 이벤트를 병합한다.
-export const mergeMonitoringEvents = (
-  ...eventLists: MonitoringEventMessage[][]
-): MonitoringEventMessage[] => {
-  // eventId를 기준으로 같은 이벤트의 중복을 제거한다.
-  const eventsById =
-    new Map<number, MonitoringEventMessage>()
-
-  eventLists.forEach(eventList => {
-    eventList.forEach(event => {
-      // 동일 eventId가 다시 들어오면
-      // 나중에 들어온 최신 데이터로 교체한다.
-      //
-      // 예:
-      // ACTIVE → RECOVERED
-      eventsById.set(
-        event.eventId,
-        event,
-      )
-    })
-  })
-
-  return Array.from(eventsById.values())
-    .sort(
-      (firstEvent, secondEvent) =>
-        // 최근 발생한 이벤트가 위로 오도록 정렬한다.
-        new Date(
-          secondEvent.startedAt,
-        ).getTime()
-        - new Date(
-          firstEvent.startedAt,
-        ).getTime(),
-    )
-    // 화면에는 최근 20개까지만 유지한다.
-    .slice(0, 20)
+// REST 이력과 WebSocket 변경을 eventId로 병합하며 복구된 상태가 과거 ACTIVE로 되돌아가지 않게 한다.
+export const mergeMonitoringEvents = (...lists: MonitoringEventMessage[][]): MonitoringEventMessage[] => {
+  const byId = new Map<number, MonitoringEventMessage>()
+  for (const list of lists) {
+    for (const event of list) {
+      const previous = byId.get(event.eventId)
+      if (previous?.eventStatus === 'RECOVERED' && event.eventStatus === 'ACTIVE') continue
+      byId.set(event.eventId, event)
+    }
+  }
+  return [...byId.values()].sort((a, b) =>
+    Date.parse(b.startedAt) - Date.parse(a.startedAt) || b.eventId - a.eventId
+  ).slice(0, 200)
 }
