@@ -1,12 +1,14 @@
 package com.netwatch.backend.metric;
 
 import com.netwatch.backend.device.Device;
+import com.netwatch.backend.device.CollectionMode;
+import com.netwatch.backend.monitoring.MonitoringSample;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "metric_history")
+@Table(name = "metric_history", indexes = @Index(name = "idx_metric_device_time", columnList = "device_id,collected_at"))
 public class DeviceMetric {
 
     @Id
@@ -28,6 +30,27 @@ public class DeviceMetric {
 
     @Column(name = "collected_at", nullable = false)
     private LocalDateTime collectedAt;
+
+    private Double cpuPercent;
+    private Double memoryPercent;
+    private Double networkInMbps;
+    private Double networkOutMbps;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @org.hibernate.annotations.ColumnDefault("'PING'")
+    private CollectionMode dataSource = CollectionMode.PING;
+
+    public DeviceMetric(Device device, MonitoringSample sample) {
+        this(device, sample.reachable(), sample.latencyMs(), sample.packetLossPercent());
+        this.cpuPercent = sample.cpuPercent(); this.memoryPercent = sample.memoryPercent();
+        this.networkInMbps = sample.networkInMbps(); this.networkOutMbps = sample.networkOutMbps();
+        this.dataSource = sample.dataSource(); this.collectedAt = sample.collectedAt();
+    }
+    public Double getCpuPercent() { return cpuPercent; }
+    public Double getMemoryPercent() { return memoryPercent; }
+    public Double getNetworkInMbps() { return networkInMbps; }
+    public Double getNetworkOutMbps() { return networkOutMbps; }
+    public CollectionMode getDataSource() { return dataSource; }
 
     protected DeviceMetric() {
     }

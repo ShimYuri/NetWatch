@@ -6,6 +6,7 @@ import com.netwatch.backend.event.MonitoringEvent;
 import com.netwatch.backend.event.MonitoringEventStatus;
 
 import java.time.LocalDateTime;
+import com.netwatch.backend.device.CollectionMode;
 
 // REST API에서 프론트엔드로 전달할 이벤트 응답 DTO
 public record MonitoringEventResponse(
@@ -18,7 +19,8 @@ public record MonitoringEventResponse(
         String message,
         LocalDateTime startedAt,
         LocalDateTime recoveredAt,
-        Long durationSeconds
+        Long durationSeconds,
+        CollectionMode dataSource
 ) {
 
     // JPA Entity를 API 응답 형태로 변환한다.
@@ -36,7 +38,8 @@ public record MonitoringEventResponse(
                 monitoringEvent.getMessage(),
                 monitoringEvent.getStartedAt(),
                 monitoringEvent.getRecoveredAt(),
-                monitoringEvent.getDurationSeconds()
+                monitoringEvent.getDurationSeconds(),
+                monitoringEvent.getDataSource()
         );
     }
 }

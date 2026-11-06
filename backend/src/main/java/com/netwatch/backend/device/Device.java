@@ -37,6 +37,23 @@ public class Device {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    // 기존 PostgreSQL 행은 기본값으로 실제 Ping 모드를 유지한다.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @org.hibernate.annotations.ColumnDefault("'PING'")
+    private CollectionMode collectionMode = CollectionMode.PING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @org.hibernate.annotations.ColumnDefault("'NORMAL'")
+    private SimulationScenario simulationScenario = SimulationScenario.NORMAL;
+
+    @Column(nullable = false)
+    @org.hibernate.annotations.ColumnDefault("false")
+    private boolean deleted = false;
+
+    private LocalDateTime lastRespondedAt;
+
     protected Device() {
     }
 
@@ -65,6 +82,28 @@ public class Device {
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    public CollectionMode getCollectionMode() { return collectionMode; }
+    public SimulationScenario getSimulationScenario() { return simulationScenario; }
+    public LocalDateTime getLastRespondedAt() { return lastRespondedAt; }
+    public void recordResponse(LocalDateTime time) { lastRespondedAt = time; }
+    public void archive() { deleted = true; }
+
+    public void configure(String name, DeviceType type, String ipAddress, String hostname,
+                          boolean snmpEnabled, CollectionMode mode, SimulationScenario scenario) {
+        if (!this.ipAddress.equals(ipAddress) || this.collectionMode != mode
+                || this.simulationScenario != scenario) {
+            status = DeviceStatus.UNKNOWN;
+            lastRespondedAt = null;
+        }
+        this.name = name;
+        this.type = type;
+        this.ipAddress = ipAddress;
+        this.hostname = hostname;
+        this.snmpEnabled = snmpEnabled;
+        this.collectionMode = mode;
+        this.simulationScenario = scenario;
     }
 
     public Long getId() {

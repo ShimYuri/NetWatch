@@ -7,10 +7,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class MonitoringEventPublisher {
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private final CommittedMessagePublisher messagingTemplate;
 
     public MonitoringEventPublisher(
-            SimpMessagingTemplate messagingTemplate
+            CommittedMessagePublisher messagingTemplate
     ) {
         this.messagingTemplate = messagingTemplate;
     }
@@ -32,11 +32,12 @@ public class MonitoringEventPublisher {
                         monitoringEvent.getMessage(),
                         monitoringEvent.getStartedAt(),
                         monitoringEvent.getRecoveredAt(),
-                        monitoringEvent.getDurationSeconds()
+                        monitoringEvent.getDurationSeconds(),
+                        monitoringEvent.getDataSource()
                 );
 
         // /topic/events를 구독 중인 모든 클라이언트에게 전송
-        messagingTemplate.convertAndSend(
+        messagingTemplate.send(
                 "/topic/events",
                 monitoringEventMessage
         );

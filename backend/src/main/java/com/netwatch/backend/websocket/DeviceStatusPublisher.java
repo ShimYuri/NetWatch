@@ -10,10 +10,10 @@ import java.time.LocalDateTime;
 @Component
 public class DeviceStatusPublisher {
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private final CommittedMessagePublisher messagingTemplate;
 
     public DeviceStatusPublisher(
-            SimpMessagingTemplate messagingTemplate
+            CommittedMessagePublisher messagingTemplate
     ) {
         this.messagingTemplate = messagingTemplate;
     }
@@ -35,7 +35,7 @@ public class DeviceStatusPublisher {
                         LocalDateTime.now()
                 );
 
-        messagingTemplate.convertAndSend(
+        messagingTemplate.send(
                 "/topic/devices",
                 deviceStatusMessage
         );
