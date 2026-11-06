@@ -1,75 +1,185 @@
-# React + TypeScript + Vite
+# NetWatch
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Windows에서 실행하는 Local-first 네트워크 관제 서비스입니다. 기존 React · TypeScript · Spring Boot · PostgreSQL · STOMP 구조를 유지합니다. 외부 서비스에 배포하지 않습니다.
 
-Currently, two official plugins are available:
+## 실제 측정과 시뮬레이션
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| 수집 모드 | 연결 상태 · 지연시간 · 손실률 | CPU · 메모리 · 트래픽 |
+| --- | --- | --- |
+| PING | Windows ping 명령의 실제 응답 | 측정하지 않음. 화면에 — 표시 |
+| SIMULATION | 시나리오로 생성 | 시연용 생성 데이터. 화면에 시뮬레이션 표시 |
 
-## React Compiler
+시뮬레이션 장비에는 정상 · CPU 경고(약 84%) · CPU 심각(약 94%) · 응답 없음 시나리오가 있습니다. 등록한 IP로 실제 Ping을 보내지 않습니다. 실제 CPU/메모리/트래픽 수집에는 SNMP 또는 별도 에이전트가 필요하며, 현재 SNMP 수집기는 구현 범위에 포함하지 않습니다.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 실행 환경
 
-## Expanding the ESLint configuration
+- Windows, Java 21, PostgreSQL 17
+- Node.js 22.18 이상. 검증 환경은 Node.js 26.2.0 / npm 11.13.0입니다.
+- Gradle은 backend의 Wrapper를 사용합니다.
+- 기존 node_modules가 없다면 frontend에서 npm.cmd ci를 실행합니다.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Windows 로컬 실행
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+PostgreSQL 서비스와 netwatch DB가 필요합니다. 기존 DB가 있다면 생성하거나 초기화하지 마세요.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+pg_isready -h localhost -p 5432
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+첫 번째 PowerShell:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd D:\NetWatch\backend
+.\gradlew.bat bootRun
 ```
+
+기본 백엔드 주소는 http://localhost:8080 입니다. 기존 application.yaml의 로컬 DB 연결 설정을 사용합니다. 새 환경에서는 Spring Boot 환경 변수로 접속 정보를 덮어쓸 수 있습니다. 비밀번호는 소스 코드에 추가하지 마세요.
+
+```powershell
+$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/netwatch'
+$env:SPRING_DATASOURCE_USERNAME = 'postgres'
+$env:SPRING_DATASOURCE_PASSWORD = '<내 로컬 DB 비밀번호>'
+```
+
+두 번째 PowerShell:
+
+```powershell
+cd D:\NetWatch\frontend
+npm.cmd run dev
+```
+
+브라우저에서 Vite가 출력한 주소(기본 http://127.0.0.1:5173)로 접속합니다. /api와 /ws는 Vite가 백엔드로 전달합니다. PowerShell 실행 정책 문제를 피하도록 npm.cmd를 사용합니다.
+
+서버는 각 터미널에서 Ctrl+C로 종료합니다. PostgreSQL의 기존 데이터는 유지됩니다.
+
+빈 DB에서는 기존 초기화 코드가 장비 4개를 등록합니다. 실제 네트워크에 맞게 장비 정보를 수정하세요. 초기 등록을 끄려면 netwatch.seed.enabled=false를 사용합니다.
+
+기동 시 JPA 스키마 업데이트에 앞서 기존 monitoring_events의 이벤트 종류 CHECK 제약조건을 확장합니다. 이 호환 SQL은 행과 테이블을 삭제하지 않습니다. 새 컬럼의 기본값은 별도 ColumnDefault 매핑으로 선언하여 PostgreSQL에서 반복 기동할 수 있습니다.
+
+## 화면과 사용법
+
+- **Dashboard**: 장비 상태 요약, 장비 현황, 선택 장비 성능 그래프, 최근 이벤트.
+- **Devices**: 장비 등록·수정·삭제, 이름/IP 검색, 종류·상태 필터.
+- **Device Detail**: 기본 정보, 마지막 응답, CPU/메모리/트래픽/Ping 그래프, Alert와 상태 변경 이력.
+- **Alerts**: 심각도·상태·장비 필터, 장애 발생과 복구 이력.
+
+장비를 등록할 때 IPv4를 검증하며 중복 IP는 409 응답으로 거부합니다. 삭제는 장비의 관측을 중단하는 논리 삭제입니다. 지표와 이벤트를 보존하고 기존 IP의 재등록을 막습니다. 복원 UI는 제공하지 않습니다.
+
+시뮬레이션을 시연하려면 장비를 등록할 때 수집 모드를 시뮬레이션으로 선택하고 시나리오를 변경하세요. 실제 Ping을 확인하려면 자신의 장비 IP나 127.0.0.1을 사용하세요. 방화벽에서 ICMP를 차단하면 서비스가 실행 중이어도 Ping 응답이 없을 수 있습니다.
+
+## 데이터와 실시간 처리
+
+- 수집: 각 장비를 순차 관측한 뒤 기본 2초 대기. 전체 수집 시간만큼 실제 간격이 늘어납니다.
+- 저장: 장비별 기본 최소 10초 간격. WebSocket에는 매 수집 결과를 전송합니다.
+- 지표 이력: 장비별 최근 60개. 메모리에서도 장비별 최대 60개 유지.
+- 이벤트: REST에서 최근 최대 100개 조회, 프론트 공용 캐시 최대 200개 유지. 무제한 이력 탐색과 페이지 이동은 지원하지 않습니다.
+- /topic/devices: 상태 변경. /topic/metrics: 수집 결과. /topic/events: Alert·복구·상태 이력. /topic/inventory: 장비 CRUD 변경.
+- WebSocket 재연결 간격 3초, 연결 시도 제한 7초. 재연결하면 REST를 다시 조회합니다.
+- DB 커밋 후 WebSocket을 발행합니다. JSON 형식과 수치 범위가 잘못된 실시간 메시지는 제외합니다.
+- 같은 장비·같은 종류의 진행 중 Alert는 재생성하지 않습니다. 심각도 변경은 기존 이벤트를 갱신하고, 복구 시 종료 시각과 지속시간을 기록합니다.
+- 기존 ONLINE은 화면의 NORMAL(정상), OFFLINE은 DOWN(연결 끊김)에 해당합니다. DB 열거형은 기존 값과 호환됩니다.
+
+## 임계치 설정
+
+기본값은 다음과 같습니다. application.yaml의 netwatch.monitoring 하위 설정 또는 Spring 환경 변수로 변경할 수 있습니다.
+
+```yaml
+netwatch:
+  monitoring:
+    enabled: true
+    interval-ms: 2000
+    metric-save-seconds: 10
+    offline-failures: 3
+    recovery-successes: 2
+    performance-failures: 3
+    performance-recoveries: 2
+    cpu-warning: 80
+    cpu-critical: 90
+    memory-warning: 80
+    memory-critical: 90
+    latency-warning-ms: 100
+    latency-critical-ms: 200
+    packet-loss-warning: 1
+    packet-loss-critical: 5
+```
+
+패킷 손실은 최근 최대 100회 Ping을 사용하고, 성능 판정은 최소 10회 표본 이후 적용합니다. 적은 표본에서는 계산 단위가 더 큽니다. 연결 실패 3회 연속이면 DOWN으로 판정하며 성공 2회 연속이면 복구합니다. CPU/메모리 Alert는 해당 값이 있는 시뮬레이션에만 적용합니다.
+
+## 테스트와 빌드
+
+```powershell
+cd D:\NetWatch\frontend
+npm.cmd test
+npm.cmd run lint
+npm.cmd run build
+
+cd D:\NetWatch\backend
+.\gradlew.bat test --console=plain
+```
+
+백엔드 자동화 테스트는 test 프로필의 H2 메모리 DB를 사용합니다. 테스트에서는 자동 Ping과 초기 장비 등록을 끕니다. 테스트 프로필을 운영 실행에 사용하지 마세요.
+
+## 격리된 브라우저 검증
+
+운영 PostgreSQL 대신 휘발성 H2를 사용합니다. 두 터미널을 열어 실행합니다.
+
+```powershell
+# 터미널 1
+cd D:\NetWatch\backend
+.\gradlew.bat demo --console=plain
+```
+
+```powershell
+# 터미널 2
+cd D:\NetWatch\frontend
+$env:NETWATCH_API_TARGET = 'http://127.0.0.1:18080'
+npm.cmd run dev -- --strictPort
+```
+
+세 번째 터미널에서:
+
+```powershell
+cd D:\NetWatch\frontend
+npm.cmd run test:browser
+```
+
+설치된 Chrome을 headless로 실행합니다. Chrome 경로가 다르면 NETWATCH_CHROME 환경 변수를 지정합니다. 테스트는 18080 포트의 빈 demo DB에만 데이터를 등록하며, 재실행 전 demo 서버를 종료하고 다시 시작하세요. 스크린샷 경로를 출력합니다.
+
+검증 후 Vite를 종료하고 Remove-Item Env:NETWATCH_API_TARGET -ErrorAction SilentlyContinue로 시연용 프록시 설정을 해제하세요. 일반 실행은 기본 8080 백엔드를 사용합니다.
+
+## API
+
+| 메서드 | 경로 | 동작 |
+| --- | --- | --- |
+| GET / POST | /api/devices | 목록 / 등록 |
+| GET / PUT / DELETE | /api/devices/{id} | 조회 / 수정 / 논리 삭제 |
+| GET | /api/devices/{id}/metrics | 최근 60개 지표 |
+| GET | /api/metrics/latest | 활성 장비의 최근 저장 지표 |
+| GET | /api/events | 최근 이벤트 |
+| GET | /api/devices/{id}/events | 장비별 최근 이벤트 |
+| GET | /api/alerts | Alert 조회. severity, status, deviceId 필터 |
+
+에러는 timestamp, status, message, fieldErrors 구조로 응답합니다. 입력 오류 400, 미존재 장비 404, 중복 IP 409를 구분합니다.
+
+## 포트폴리오 기술 설명
+
+기존 코드에서 동작하던 Ping 수집, 상태 판정, 이벤트 복구, Recharts, STOMP를 확장했습니다. 메트릭은 수집 시각을 DB와 메시지에서 공유하여 중복을 병합합니다. 장비별 트랜잭션과 행 잠금으로 수집 중 수정/삭제의 충돌을 방지합니다. 경로별 lazy 로딩, 차트 memo, 장비 행 memo로 초기 번들과 변경 범위를 줄였습니다.
+
+계층은 Controller → Service → Repository이며 운영 스택을 교체하지 않았습니다. H2는 운영 데이터와 테스트를 격리하기 위한 테스트 범위 의존성입니다.
+
+## 현재 범위와 후속 개선
+
+- 실제 성능 수집: SNMPv3 또는 로컬 에이전트를 별도 설계해야 합니다.
+- Local-first MVP로 로그인, 외부 알림 전송, 공개 배포는 포함하지 않습니다.
+- 대규모 관측을 위한 병렬 수집, DB 버전별 마이그레이션, 보관 기간 정책, 장기간 이력 페이지 이동은 후속 작업입니다.
+- 기존 application.yaml에는 로컬 접속 정보가 남아 있습니다. 공유하거나 커밋하기 전에 비밀번호를 환경 변수로 이전하고 Git 이력 노출 여부를 점검해야 합니다. 커밋은 루트 AGENTS.md의 기능 단위 규칙을 따르며 push와 merge는 별도 승인 후에만 수행합니다.
+
+## 검증된 화면
+
+[데스크톱 대시보드](docs/screenshots/dashboard-desktop.png) · [모바일 대시보드](docs/screenshots/dashboard-mobile.png) · [장비 상세](docs/screenshots/device-detail-desktop.png)
+
+최종 검증: 프론트엔드 테스트 6개, 백엔드 테스트 19개, Chrome 브라우저 검증 9개 항목 통과. 프론트엔드 빌드와 린트 통과. 실제 PostgreSQL에서 재기동·조회 API·신규 이벤트 종류의 롤백 저장을 확인했습니다. 자세한 변경과 검증 범위는 [개발 기록](docs/DEVELOPMENT.md)을 참고하세요.
+
+## Git 작업 규칙
+
+루트 [AGENTS.md](../AGENTS.md)에 기능별 테스트·커밋, 영어 Conventional Commits, 사용자 변경 보호, 민감정보 제외와 원격 작업 승인 규칙을 기록했습니다. [커밋별 변경과 검증 내역](docs/COMMIT_HISTORY.md)에서 이번 정리를 확인할 수 있습니다. DashboardPage의 기존 사용자 함수 분리 변경은 미커밋 상태로 보존했습니다.
