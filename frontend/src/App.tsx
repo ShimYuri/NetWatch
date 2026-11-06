@@ -1,30 +1,23 @@
-import {
-  Route,
-  Routes,
-} from 'react-router-dom'
-
-import DashboardPage from './pages/DashboardPage'
-import DeviceDetailPage from './pages/DeviceDetailPage'
-
+import { lazy } from 'react'
+import { Link, Route, Routes } from 'react-router-dom'
+import { AppLayout } from './components/layout/AppLayout'
+import { MonitoringProvider } from './context/MonitoringProvider'
 import './App.css'
 
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const DevicesPage = lazy(() => import('./pages/DevicesPage'))
+const DeviceDetailPage = lazy(() => import('./pages/DeviceDetailPage'))
+const AlertsPage = lazy(() => import('./pages/AlertsPage'))
 
 function App() {
-  return (
-    <Routes>
-      {/* 메인 실시간 관제 대시보드 */}
-      <Route
-        path="/"
-        element={<DashboardPage />}
-      />
-
-      {/* 개별 장비 상세 관제 화면 */}
-      <Route
-        path="/devices/:deviceId"
-        element={<DeviceDetailPage />}
-      />
-    </Routes>
-  )
+  return <MonitoringProvider><Routes>
+    <Route element={<AppLayout />}>
+      <Route path="/" element={<DashboardPage />} />
+      <Route path="/devices" element={<DevicesPage />} />
+      <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
+      <Route path="/alerts" element={<AlertsPage />} />
+      <Route path="*" element={<div className="empty-state"><h1>페이지를 찾을 수 없습니다</h1><Link className="button primary" to="/">대시보드로 이동</Link></div>} />
+    </Route>
+  </Routes></MonitoringProvider>
 }
-
 export default App

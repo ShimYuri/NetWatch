@@ -1,28 +1,12 @@
-import axios from 'axios'
-import type { Device } from '../types/device'
+import { api } from './client'
+import type { Device, DeviceRequest } from '../types/device'
 
-
-// 전체 장비 목록을 조회한다.
-export const getDevices =
-  async (): Promise<Device[]> => {
-    const response =
-      await axios.get<Device[]>(
-        '/api/devices',
-      )
-
-    return response.data
-  }
-
-
-// 특정 장비 하나의 상세 정보를 조회한다.
-export const getDevice =
-  async (
-    deviceId: number,
-  ): Promise<Device> => {
-    const response =
-      await axios.get<Device>(
-        `/api/devices/${deviceId}`,
-      )
-
-    return response.data
-  }
+export const getDevices = async (signal?: AbortSignal): Promise<Device[]> =>
+  (await api.get<Device[]>('/devices', { signal })).data
+export const getDevice = async (id: number, signal?: AbortSignal): Promise<Device> =>
+  (await api.get<Device>(`/devices/${id}`, { signal })).data
+export const createDevice = async (request: DeviceRequest): Promise<Device> =>
+  (await api.post<Device>('/devices', request)).data
+export const updateDevice = async (id: number, request: DeviceRequest): Promise<Device> =>
+  (await api.put<Device>(`/devices/${id}`, request)).data
+export const deleteDevice = async (id: number): Promise<void> => { await api.delete(`/devices/${id}`) }
