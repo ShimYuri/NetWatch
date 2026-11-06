@@ -13,3 +13,16 @@ export const getRecentEvents =
 
     return response.data
   }
+
+// 특정 장비에서 발생한 최근 장애/복구 이벤트를 조회한다.
+export const getDeviceEvents =
+  async (
+    deviceId: number,
+  ): Promise<MonitoringEventMessage[]> => {
+    const response =
+      await axios.get<MonitoringEventMessage[]>(
+        `/api/devices/${deviceId}/events`,
+      )
+
+    return response.data
+  } 

@@ -1,134 +1,207 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
+
 import { Client } from '@stomp/stompjs'
+
 import type {
-    DeviceMetricMessage,
-    DeviceStatusMessage,
-    MonitoringEventMessage,
-    SocketConnectionStatus,
+  DeviceMetricMessage,
+  DeviceStatusMessage,
+  MonitoringEventMessage,
+  SocketConnectionStatus,
 } from '../types/monitoring'
 
+
 interface MonitoringSocketHandlers {
-    onDeviceStatusMessage: (
-        deviceStatusMessage: DeviceStatusMessage
-    ) => void
+  onDeviceStatusMessage?: (
+    deviceStatusMessage:
+      DeviceStatusMessage
+  ) => void
 
-    onDeviceMetricMessage: (
-        deviceMetricMessage: DeviceMetricMessage
-    ) => void
+  onDeviceMetricMessage?: (
+    deviceMetricMessage:
+      DeviceMetricMessage
+  ) => void
 
-    // 장애 발생/복구 이벤트 처리
-    onMonitoringEventMessage: (
-        monitoringEventMessage: MonitoringEventMessage
-    ) => void
+  onMonitoringEventMessage?: (
+    monitoringEventMessage:
+      MonitoringEventMessage
+  ) => void
 }
+
 
 export const useMonitoringSocket = ({
-    onDeviceStatusMessage,
-    onDeviceMetricMessage,
-    onMonitoringEventMessage,
+  onDeviceStatusMessage,
+  onDeviceMetricMessage,
+  onMonitoringEventMessage,
 }: MonitoringSocketHandlers) => {
-    const [connectionStatus, setConnectionStatus] =
-        useState<SocketConnectionStatus>('CONNECTING')
+  const [
+    connectionStatus,
+    setConnectionStatus,
+  ] =
+    useState<SocketConnectionStatus>(
+      'CONNECTING',
+    )
 
-    const deviceStatusHandlerRef =
-        useRef(onDeviceStatusMessage)
 
-    const deviceMetricHandlerRef =
-        useRef(onDeviceMetricMessage)
+  // 최신 callback을 저장한다.
+  // callback이 바뀌더라도 WebSocket 연결 자체를 다시 만들지 않는다.
+  const deviceStatusHandlerRef =
+    useRef(onDeviceStatusMessage)
 
-    // WebSocket 자체는 다시 연결하지 않고
-    // 최신 callback만 참조하기 위해 ref에 저장한다.
-    const monitoringEventHandlerRef =
-        useRef(onMonitoringEventMessage)
+  const deviceMetricHandlerRef =
+    useRef(onDeviceMetricMessage)
 
-    useEffect(() => {
-        monitoringEventHandlerRef.current =
-            onMonitoringEventMessage
-    }, [onMonitoringEventMessage])
+  const monitoringEventHandlerRef =
+    useRef(onMonitoringEventMessage)
 
-    useEffect(() => {
-        deviceStatusHandlerRef.current =
-            onDeviceStatusMessage
-    }, [onDeviceStatusMessage])
 
-    useEffect(() => {
-        deviceMetricHandlerRef.current =
-            onDeviceMetricMessage
-    }, [onDeviceMetricMessage])
+  useEffect(() => {
+    deviceStatusHandlerRef.current =
+      onDeviceStatusMessage
+  }, [onDeviceStatusMessage])
 
-    useEffect(() => {
-        const webSocketProtocol =
-            window.location.protocol === 'https:'
-                ? 'wss'
-                : 'ws'
 
-        const brokerUrl =
-            `${webSocketProtocol}://${window.location.host}/ws`
+  useEffect(() => {
+    deviceMetricHandlerRef.current =
+      onDeviceMetricMessage
+  }, [onDeviceMetricMessage])
 
-        const stompClient = new Client({
-            brokerURL: brokerUrl,
-            reconnectDelay: 3000,
-            heartbeatIncoming: 10000,
-            heartbeatOutgoing: 10000,
-        })
 
-        stompClient.onConnect = () => {
-            setConnectionStatus('CONNECTED')
+  useEffect(() => {
+    monitoringEventHandlerRef.current =
+      onMonitoringEventMessage
+  }, [onMonitoringEventMessage])
 
-            stompClient.subscribe(
-                '/topic/events',
-                receivedMessage => {
-                    const monitoringEventMessage =
-                        JSON.parse(
-                            receivedMessage.body,
-                        ) as MonitoringEventMessage
 
-                    // App.tsx에서 전달한 이벤트 처리 함수 실행
-                    monitoringEventHandlerRef.current(
-                        monitoringEventMessage,
-                    )
-                },
-            )
+  useEffect(() => {
+    const webSocketProtocol =
+      window.location.protocol === 'https:'
+        ? 'wss'
+        : 'ws'
 
-    stompClient.subscribe(
+    const brokerUrl =
+      `${webSocketProtocol}://${window.location.host}/ws`
+
+
+    const stompClient =
+      new Client({
+        brokerURL: brokerUrl,
+
+        // 연결이 끊기면 3초 뒤 재연결한다.
+        reconnectDelay: 3000,
+
+        heartbeatIncoming: 10000,
+        heartbeatOutgoing: 10000,
+      })
+
+
+    stompClient.onConnect = () => {
+      setConnectionStatus('CONNECTED')
+
+
+      // ---------------------------------------------
+      // 장비 상태 변경 구독
+      // ---------------------------------------------
+
+      stompClient.subscribe(
+        '/topic/devices',
+        receivedMessage => {
+          const deviceStatusMessage =
+            JSON.parse(
+              receivedMessage.body,
+            ) as DeviceStatusMessage
+
+          deviceStatusHandlerRef.current?.(
+            deviceStatusMessage,
+          )
+        },
+      )
+
+
+      // ---------------------------------------------
+      // 실시간 Metric 구독
+      // ---------------------------------------------
+
+      stompClient.subscribe(
         '/topic/metrics',
         receivedMessage => {
-            const deviceMetricMessage =
-                JSON.parse(
-                    receivedMessage.body,
-                ) as DeviceMetricMessage
+          const deviceMetricMessage =
+            JSON.parse(
+              receivedMessage.body,
+            ) as DeviceMetricMessage
 
-            deviceMetricHandlerRef.current(
-                deviceMetricMessage,
-            )
+          deviceMetricHandlerRef.current?.(
+            deviceMetricMessage,
+          )
         },
-    )
-}
+      )
 
-stompClient.onWebSocketClose = () => {
-    if (stompClient.active) {
-        setConnectionStatus('RECONNECTING')
-        return
+
+      // ---------------------------------------------
+      // 장애/복구 Event 구독
+      // ---------------------------------------------
+
+      stompClient.subscribe(
+        '/topic/events',
+        receivedMessage => {
+          const monitoringEventMessage =
+            JSON.parse(
+              receivedMessage.body,
+            ) as MonitoringEventMessage
+
+          monitoringEventHandlerRef.current?.(
+            monitoringEventMessage,
+          )
+        },
+      )
     }
 
-    setConnectionStatus('DISCONNECTED')
-}
 
-stompClient.onWebSocketError = () => {
-    setConnectionStatus('RECONNECTING')
-}
+    // 연결이 끊어졌을 때 상태 표시
+    stompClient.onWebSocketClose = () => {
+      if (stompClient.active) {
+        setConnectionStatus(
+          'RECONNECTING',
+        )
+        return
+      }
 
-stompClient.onStompError = () => {
-    setConnectionStatus('RECONNECTING')
-}
+      setConnectionStatus(
+        'DISCONNECTED',
+      )
+    }
 
-stompClient.activate()
 
-return () => {
-    setConnectionStatus('DISCONNECTED')
-    void stompClient.deactivate()
-}
-    }, [])
+    stompClient.onWebSocketError = () => {
+      setConnectionStatus(
+        'RECONNECTING',
+      )
+    }
 
-return connectionStatus
+
+    stompClient.onStompError = () => {
+      setConnectionStatus(
+        'RECONNECTING',
+      )
+    }
+
+
+    stompClient.activate()
+
+
+    // 페이지가 사라질 때 WebSocket 연결을 정리한다.
+    return () => {
+      setConnectionStatus(
+        'DISCONNECTED',
+      )
+
+      void stompClient.deactivate()
+    }
+  }, [])
+
+
+  return connectionStatus
 }

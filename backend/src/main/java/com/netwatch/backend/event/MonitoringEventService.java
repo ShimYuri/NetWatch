@@ -92,4 +92,19 @@ public class MonitoringEventService {
                 .map(MonitoringEventResponse::from)
                 .toList();
     }
+    @Transactional(readOnly = true)
+    public List<MonitoringEventResponse> getRecentEventsByDevice(
+            Long deviceId
+    ) {
+
+        // 특정 장비에서 발생한 최근 이벤트만 조회한다.
+        return monitoringEventRepository
+                .findTop20ByDevice_IdOrderByStartedAtDesc(
+                        deviceId
+                )
+                .stream()
+                // JPA Entity를 REST 응답 DTO로 변환한다.
+                .map(MonitoringEventResponse::from)
+                .toList();
+    }
 }
