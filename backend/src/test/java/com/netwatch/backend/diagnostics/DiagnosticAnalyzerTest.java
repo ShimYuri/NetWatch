@@ -14,4 +14,5 @@ class DiagnosticAnalyzerTest {
     @Test void dnsFailureComparedWithTcpSuccess(){assertTrue(engine.analyze(List.of(check(CheckType.EXTERNAL_TCP,CheckStatus.PASS),check(CheckType.DNS,CheckStatus.FAIL))).getFirst().description().contains("외부 IP 연결은 가능"));}
     @Test void missingGatewayOrCollectorErrorIsInconclusive(){var c=List.of(check(CheckType.GATEWAY,CheckStatus.UNKNOWN),check(CheckType.EXTERNAL_TCP,CheckStatus.PASS));assertEquals(OverallStatus.INCONCLUSIVE,engine.overall(c));assertEquals("INSUFFICIENT_EVIDENCE",engine.analyze(c).getFirst().category());}
     @Test void monitoringFailureIsAuxiliaryEvidence(){assertEquals("DEVICE_PATH",engine.analyze(List.of(check(CheckType.MONITORING,CheckStatus.FAIL))).getFirst().category());}
+    @Test void entirelySkippedRunDoesNotSuggestSuccessfulDiagnosis(){var c=List.of(check(CheckType.INTERFACES,CheckStatus.SKIPPED));assertEquals(OverallStatus.INCONCLUSIVE,engine.overall(c));assertEquals("INSUFFICIENT_EVIDENCE",engine.analyze(c).getFirst().category());}
 }

@@ -18,11 +18,15 @@ public class SystemNetworkProbe implements NetworkProbe {
         Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore | Where-Object { $_.DestinationPrefix -eq '0.0.0.0/0' -and $ifs.ContainsKey([int]$_.InterfaceIndex) } | ForEach-Object { '{0}|{1}|{2}' -f $_.InterfaceIndex,$_.NextHop,([long]$_.RouteMetric+$ifs[[int]$_.InterfaceIndex]) }
         """;
     private final PingCollector ping;
+    private final Set<Socket> activeSockets=ConcurrentHashMap.newKeySet();
+    private final Set<Process> activeProcesses=ConcurrentHashMap.newKeySet();
+    private volatile boolean closing;
     // OS 이름 해석은 interrupt에 즉시 응답하지 않을 수 있다. 작업자 1개·대기열 0으로 누적을 제한한다.
     private final ThreadPoolExecutor resolver = new ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,new SynchronousQueue<>(),
             r->{Thread t=new Thread(r,"diagnostics-dns"); t.setDaemon(true); return t;});
     public SystemNetworkProbe(PingCollector ping){this.ping=ping;}
     @Override public Interfaces interfaces(int timeoutMs) throws Exception {
+        if(closing) throw new IllegalStateException("PROBE_STOPPED");
         List<Adapter> adapters=new ArrayList<>();
         for(NetworkInterface n: Collections.list(NetworkInterface.getNetworkInterfaces())) {
             if(n.isLoopback()) continue;
@@ -35,6 +39,8 @@ public class SystemNetworkProbe implements NetworkProbe {
         Process p=null;
         try {
             p=new ProcessBuilder("powershell.exe","-NoLogo","-NoProfile","-NonInteractive","-Command",ROUTE_SCRIPT).redirectErrorStream(true).start();
+            activeProcesses.add(p);
+            if(closing) throw new IllegalStateException("PROBE_STOPPED");
             if(!p.waitFor(timeoutMs,TimeUnit.MILLISECONDS)) return new Interfaces(adapters,null,"기본 경로 조회 시간 초과. VPN의 분할 경로는 별도 확인이 필요합니다.");
             String output=new String(p.getInputStream().readNBytes(32768),StandardCharsets.ISO_8859_1);
             if(p.exitValue()!=0) return new Interfaces(adapters,null,"기본 경로 조회 오류. 권한 또는 Windows 네트워크 서비스를 확인하세요.");
@@ -47,7 +53,7 @@ public class SystemNetworkProbe implements NetworkProbe {
         } catch(java.io.IOException ex) {
             return new Interfaces(adapters,null,"기본 경로 명령 실행 불가. 게이트웨이 UNKNOWN.");
         } finally {
-            if(p!=null){p.destroyForcibly(); try{p.getInputStream().close();p.getOutputStream().close();p.getErrorStream().close();}catch(java.io.IOException ignored){}}
+            if(p!=null){activeProcesses.remove(p);p.destroyForcibly(); try{p.getInputStream().close();p.getOutputStream().close();p.getErrorStream().close();}catch(java.io.IOException ignored){}}
         }
     }
     static List<Route> parseRoutes(String output) {
@@ -68,9 +74,11 @@ public class SystemNetworkProbe implements NetworkProbe {
         if(!validIpv4(ip)) throw new IllegalArgumentException("INVALID_TARGET");
         long start=System.nanoTime();
         try(Socket socket=new Socket()) {
+            activeSockets.add(socket);
+            if(closing) throw new IllegalStateException("PROBE_STOPPED");
             socket.connect(new InetSocketAddress(ip,port),timeoutMs);
             return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);
-        }
+        } finally { activeSockets.removeIf(Socket::isClosed); }
     }
     @Override public List<String> dns(String domain,int timeoutMs) throws Exception {
         Future<List<String>> result=resolver.submit(()->Arrays.stream(InetAddress.getAllByName(domain))
@@ -79,5 +87,8 @@ public class SystemNetworkProbe implements NetworkProbe {
         catch(ExecutionException ex){if(ex.getCause() instanceof Exception cause) throw cause; throw ex;}
         finally {if(!result.isDone()) result.cancel(true);}
     }
-    @PreDestroy public void close(){resolver.shutdownNow();}
+    @PreDestroy public void close(){
+        closing=true;resolver.shutdownNow();activeProcesses.forEach(Process::destroyForcibly);
+        activeSockets.forEach(s->{try{s.close();}catch(java.io.IOException ignored){}});
+    }
 }

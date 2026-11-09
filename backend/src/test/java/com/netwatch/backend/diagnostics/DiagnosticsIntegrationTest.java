@@ -21,12 +21,14 @@ class DiagnosticsIntegrationTest {
     @Value("${local.server.port}") int port;
     @MockitoBean NetworkProbe probe;
     @Autowired DiagnosticsService service;
+    @Autowired DiagnosticProperties config;
     @Autowired DiagnosticStore store;
     @Autowired DiagnosticRepository repository;
     final HttpClient client=HttpClient.newHttpClient();
     HttpResponse<String> request(String method,String path,String body)throws Exception{return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/diagnostics"+path)).header("Content-Type","application/json").method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());}
     @BeforeEach void setup()throws Exception{
         ReflectionTestUtils.setField(service,"lastStartedNanos",0L);
+        config.setTotalTimeoutMs(1500);config.setCheckTimeoutMs(300);
         when(probe.interfaces(anyInt())).thenReturn(new Interfaces(List.of(new Adapter(5,"Mock Ethernet",true,false,List.of("192.0.2.5/24"))),new Route(5,"192.0.2.1",25),"Mock route"));
         when(probe.ping(anyString())).thenReturn(new PingResult(true,2L));
         when(probe.tcp(anyString(),anyInt(),anyInt())).thenReturn(5L);
@@ -80,5 +82,24 @@ class DiagnosticsIntegrationTest {
         var result=done(service.start().id());assertEquals(OverallStatus.INCONCLUSIVE,result.overallStatus());
         verify(probe,never()).ping(anyString());
         assertTrue(result.checks().stream().anyMatch(c->c.checkType()==CheckType.GATEWAY&&c.status()==CheckStatus.UNKNOWN));
+    }
+
+    @Test void totalDeadlineStopsLaterChecksAndKeepsCompletedOnes()throws Exception{
+        config.setTotalTimeoutMs(1000);config.setCheckTimeoutMs(800);
+        when(probe.ping(anyString())).thenAnswer(i->{Thread.sleep(600);return new PingResult(true,2L);});
+        when(probe.tcp(anyString(),anyInt(),anyInt())).thenAnswer(i->{Thread.sleep(900);return 3L;});
+        var result=done(service.start().id());
+        assertEquals(RunState.INTERRUPTED,result.state());
+        assertEquals(6,result.checks().size());
+        assertEquals(CheckStatus.PASS,result.checks().getFirst().status());
+        assertTrue(result.checks().stream().anyMatch(c->c.checkType()==CheckType.DNS&&c.status()==CheckStatus.SKIPPED));
+        assertTrue(java.time.Duration.between(result.startedAt(),result.completedAt()).toMillis()<2000);
+    }
+    @Test void gatewayCollectorErrorIsUnknownAndOtherChecksContinue()throws Exception{
+        when(probe.ping(anyString())).thenReturn(PingResult.error("EXECUTION_ERROR"));
+        var result=done(service.start().id());
+        assertTrue(result.checks().stream().anyMatch(c->c.checkType()==CheckType.GATEWAY&&c.status()==CheckStatus.UNKNOWN));
+        assertTrue(result.checks().stream().anyMatch(c->c.checkType()==CheckType.DNS&&c.status()==CheckStatus.PASS));
+        assertFalse(result.findings().stream().anyMatch(f->f.category().equals("GATEWAY")));
     }
 }

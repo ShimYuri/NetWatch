@@ -20,6 +20,8 @@ public class DiagnosticAnalyzer {
         var monitoring=find(checks,CheckType.MONITORING);
         if(failed(monitoring)) findings.add(new Finding("DEVICE_PATH","최근 관제에서 일부 장비만 연속 응답 실패 상태입니다.",monitoring.details(),"해당 장비의 전원·연결 경로·방화벽을 확인하세요. 관제 표본은 이 진단에서 새로 전송한 검사가 아닙니다."));
         checks.stream().filter(c->c.status()==CheckStatus.UNKNOWN).forEach(c->findings.add(new Finding("INSUFFICIENT_EVIDENCE","확인 불가: "+c.checkType(),c.message(),"수집 오류·시간 제한과 실행 환경을 확인한 뒤 다시 진단하세요. 확인 불가는 네트워크 장애 판정이 아닙니다.")));
+        if(findings.isEmpty() && checks.stream().noneMatch(c->c.status()==CheckStatus.PASS))
+            findings.add(new Finding("INSUFFICIENT_EVIDENCE","완료된 성공 검사가 없어 판단할 근거가 부족합니다.","검사 생략 또는 실행 중단 상태입니다.","진단 실행 상태와 제한 시간을 확인한 뒤 다시 시도하세요."));
         if(findings.isEmpty()) findings.add(new Finding("NO_FAILURE_OBSERVED","수행한 검사에서 실패가 관측되지 않았습니다.","검사한 시각·대상·프로토콜에 한정된 결과입니다.","문제가 지속되면 실제 서비스와 대상별 경로를 추가 확인하세요. 모든 네트워크가 정상임을 보장하지 않습니다."));
         return findings;
     }
