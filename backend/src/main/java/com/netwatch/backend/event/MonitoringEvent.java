@@ -1,13 +1,14 @@
 package com.netwatch.backend.event;
 
 import com.netwatch.backend.device.Device;
+import com.netwatch.backend.device.CollectionMode;
 import jakarta.persistence.*;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "monitoring_events")
+@Table(name = "monitoring_events", indexes = @Index(name = "idx_event_device_time", columnList = "device_id,started_at"))
 public class MonitoringEvent {
 
     @Id
@@ -42,6 +43,13 @@ public class MonitoringEvent {
     @Column(name = "duration_seconds")
     private Long durationSeconds;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @org.hibernate.annotations.ColumnDefault("'PING'")
+    private CollectionMode dataSource = CollectionMode.PING;
+    public CollectionMode getDataSource() { return dataSource; }
+    public void updateSeverity(EventSeverity value, String text) { severity = value; message = text; }
+
     protected MonitoringEvent() {
     }
 
@@ -52,6 +60,7 @@ public class MonitoringEvent {
             String message
     ) {
         this.device = device;
+        this.dataSource = device.getCollectionMode();
         this.eventType = eventType;
         this.severity = severity;
         this.message = message;

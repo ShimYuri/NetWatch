@@ -6,8 +6,10 @@ import com.netwatch.backend.device.DeviceType;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
+@ConditionalOnProperty(name = "netwatch.seed.enabled", havingValue = "true", matchIfMissing = false)
 public class DataInitializer {
 
     @Bean

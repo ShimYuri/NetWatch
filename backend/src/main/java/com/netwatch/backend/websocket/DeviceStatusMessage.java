@@ -10,7 +10,8 @@ public record DeviceStatusMessage(
         DeviceStatus status,
         boolean reachable,
         Long latencyMs,
-        double packetLossPercent,
-        LocalDateTime statusChangedAt
+        Double packetLossPercent,
+        LocalDateTime statusChangedAt,
+        com.netwatch.backend.device.CollectionMode dataSource
 ) {
 }

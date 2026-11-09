@@ -1,6 +1,8 @@
 package com.netwatch.backend.device.dto;
 
 import com.netwatch.backend.device.Device;
+import com.netwatch.backend.device.CollectionMode;
+import com.netwatch.backend.device.SimulationScenario;
 import com.netwatch.backend.device.DeviceStatus;
 import com.netwatch.backend.device.DeviceType;
 
@@ -15,7 +17,12 @@ public record DeviceResponse(
         boolean snmpEnabled,
         DeviceStatus status,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        CollectionMode collectionMode,
+        SimulationScenario simulationScenario,
+        LocalDateTime lastRespondedAt,
+        LocalDateTime monitoringStartedAt,
+        String localBinding, String dataSource, LocalDateTime lastObservedAt, int consecutiveFailures
 ) {
 
     public static DeviceResponse from(Device device) {
@@ -28,7 +35,11 @@ public record DeviceResponse(
                 device.isSnmpEnabled(),
                 device.getStatus(),
                 device.getCreatedAt(),
-                device.getUpdatedAt()
+                device.getUpdatedAt(),
+                device.getCollectionMode(),
+                device.getSimulationScenario(),
+                device.getLastRespondedAt(),
+                device.getMonitoringStartedAt(), device.getLocalBinding(), device.getCollectionMode()==CollectionMode.SIMULATION?"SIMULATION":"REAL", device.getLastObservedAt(), device.getConsecutiveFailures()
         );
     }
 }

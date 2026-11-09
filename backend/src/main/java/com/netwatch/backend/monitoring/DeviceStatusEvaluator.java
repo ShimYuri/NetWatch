@@ -3,6 +3,7 @@ package com.netwatch.backend.monitoring;
 import com.netwatch.backend.device.Device;
 import com.netwatch.backend.device.DeviceStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,20 +11,30 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class DeviceStatusEvaluator {
 
-    private static final int OFFLINE_FAILURE_THRESHOLD = 3;
-    private static final int RECOVERY_SUCCESS_THRESHOLD = 2;
+    @Value("${netwatch.monitoring.offline-failures:3}")
+    private int OFFLINE_FAILURE_THRESHOLD = 3;
+    @Value("${netwatch.monitoring.recovery-successes:2}")
+    private int RECOVERY_SUCCESS_THRESHOLD = 2;
 
-    private static final int PERFORMANCE_ISSUE_THRESHOLD = 3;
-    private static final int PERFORMANCE_RECOVERY_THRESHOLD = 2;
+    @Value("${netwatch.monitoring.performance-failures:3}")
+    private int PERFORMANCE_ISSUE_THRESHOLD = 3;
+    @Value("${netwatch.monitoring.performance-recoveries:2}")
+    private int PERFORMANCE_RECOVERY_THRESHOLD = 2;
 
-    private static final long WARNING_LATENCY_THRESHOLD_MS = 100;
-    private static final long CRITICAL_LATENCY_THRESHOLD_MS = 200;
+    @Value("${netwatch.monitoring.latency-warning-ms:100}")
+    private long WARNING_LATENCY_THRESHOLD_MS = 100;
+    @Value("${netwatch.monitoring.latency-critical-ms:200}")
+    private long CRITICAL_LATENCY_THRESHOLD_MS = 200;
 
-    private static final double WARNING_PACKET_LOSS_THRESHOLD_PERCENT = 1.0;
-    private static final double CRITICAL_PACKET_LOSS_THRESHOLD_PERCENT = 5.0;
+    @Value("${netwatch.monitoring.packet-loss-warning:1.0}")
+    private double WARNING_PACKET_LOSS_THRESHOLD_PERCENT = 1.0;
+    @Value("${netwatch.monitoring.packet-loss-critical:5.0}")
+    private double CRITICAL_PACKET_LOSS_THRESHOLD_PERCENT = 5.0;
 
     private final Map<Long, DeviceMonitoringState> monitoringStates =
             new ConcurrentHashMap<>();
+
+    public void forget(Long deviceId) { monitoringStates.remove(deviceId); }
 
     public DeviceStatus evaluateStatus(
             Device monitoringDevice,
@@ -31,14 +42,20 @@ public class DeviceStatusEvaluator {
             PacketLossResult packetLossResult
     ) {
 
+        if (pingResult.collectionError() != null) {
+            // 수집기 오류는 연속 ICMP 실패 횟수에 포함하지 않는다.
+            forget(monitoringDevice.getId());
+            return DeviceStatus.COLLECTION_ERROR;
+        }
         DeviceMonitoringState monitoringState =
                 monitoringStates.computeIfAbsent(
                         monitoringDevice.getId(),
-                        deviceId -> new DeviceMonitoringState()
+                        deviceId -> {var state=new DeviceMonitoringState();for(int n=0;n<Math.min(monitoringDevice.getConsecutiveFailures(),1000);n++)state.increaseConsecutiveFailureCount();return state;}
                 );
 
         DeviceStatus currentStatus =
-                monitoringDevice.getStatus();
+                monitoringDevice.getStatus() == DeviceStatus.COLLECTION_ERROR
+                        ? DeviceStatus.UNKNOWN : monitoringDevice.getStatus();
 
         if (!pingResult.reachable()) {
             return evaluateUnreachableStatus(

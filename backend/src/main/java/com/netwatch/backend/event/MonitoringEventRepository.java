@@ -1,17 +1,10 @@
 package com.netwatch.backend.event;
-
 import com.netwatch.backend.device.Device;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.*;
+import java.util.*;
 
-import java.util.Optional;
-
-public interface MonitoringEventRepository
-        extends JpaRepository<MonitoringEvent, Long> {
-
-    Optional<MonitoringEvent>
-    findFirstByDeviceAndEventTypeAndEventStatusOrderByStartedAtDesc(
-            Device device,
-            EventType eventType,
-            MonitoringEventStatus eventStatus
-    );
+public interface MonitoringEventRepository extends JpaRepository<MonitoringEvent, Long>, JpaSpecificationExecutor<MonitoringEvent> {
+    Optional<MonitoringEvent> findFirstByDeviceAndEventTypeAndEventStatusOrderByStartedAtDesc(
+            Device device, EventType type, MonitoringEventStatus status);
+    List<MonitoringEvent> findByDeviceAndEventStatus(Device device, MonitoringEventStatus status);
 }
