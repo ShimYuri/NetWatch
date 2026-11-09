@@ -13,6 +13,16 @@ export function belongsToDevice(metric: DeviceMetricMessage, device: Device) {
   return metric.deviceId === device.id && metric.dataSource === device.collectionMode &&
     (!device.monitoringStartedAt || Date.parse(metric.collectedAt) >= Date.parse(device.monitoringStartedAt))
 }
+export function deviceAttentionReason(device: Device, metric: DeviceMetricMessage | undefined, now: number) {
+  const freshness = measurementFreshness(metric, now)
+  if (freshness === 'EMPTY') return '미측정'
+  if (freshness === 'STALE') return '갱신 중단'
+  if (freshness === 'ERROR' || device.status === 'COLLECTION_ERROR') return '수집 오류'
+  // 연속 실패 판정 전에도 가장 최근 표본의 무응답을 관측 정보로 표시한다.
+  if (!metric?.reachable) return '최근 ICMP 무응답'
+  if (device.status === 'OFFLINE') return '응답 복구 확인 중'
+  return device.status === 'ONLINE' ? null : '상태 확인 필요'
+}
 export function applyDeviceMetric(device: Device, metric: DeviceMetricMessage): Device {
   if (!belongsToDevice(metric, device)) return device
   const response = metric.lastRespondedAt ?? (metric.reachable ? metric.collectedAt : null)

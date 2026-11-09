@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyDeviceMetric, belongsToDevice, measurementFreshness } from '../src/utils/measurement.ts'
+import { applyDeviceMetric, belongsToDevice, deviceAttentionReason, measurementFreshness } from '../src/utils/measurement.ts'
 import { mergeMetrics } from '../src/utils/monitoringData.ts'
 
 const now = Date.parse('2026-11-09T15:00:00Z')
@@ -26,4 +26,11 @@ test('다른 장비·수집 모드·이전 IP 측정 세션의 표본을 배제�
 })
 test('소수초 표현만 다른 동일 시각 메트릭을 중복 저장하지 않는다', () => {
   assert.equal(mergeMetrics([m, { ...m, collectedAt: m.collectedAt.replace('.000Z', 'Z') }]).length, 1)
+})
+test('연속 실패·복구 판정과 최근 표본의 관측 결과를 구분한다', () => {
+  assert.equal(deviceAttentionReason(d, m, now), null)
+  assert.equal(deviceAttentionReason(d, { ...m, reachable: false }, now), '최근 ICMP 무응답')
+  assert.equal(deviceAttentionReason({ ...d, status: 'OFFLINE' }, m, now), '응답 복구 확인 중')
+  assert.equal(deviceAttentionReason(d, m, now + 30001), '갱신 중단')
+  assert.equal(deviceAttentionReason(d, undefined, now), '미측정')
 })
