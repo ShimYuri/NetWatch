@@ -4,6 +4,19 @@ Windows에서 실행하는 Local-first 네트워크 관제 서비스입니다. �
 
 현재 기본 화면은 다크 관제 UI입니다. 실제 장비 수집 안정화·측정 통계·데이터 신선도·검증 결과와 로컬 장비 테스트 절차는 [실제 관제 고도화 기록](docs/REAL_MONITORING_DARK.md)에 정리했습니다.
 
+Network Diagnostics를 추가했습니다. 사용 방법·검사 범위·설정·아키텍처·검증 내역은 [네트워크 진단 개발 기록](docs/NETWORK_DIAGNOSTICS.md)을 참고하세요.
+
+## 네트워크 장애 진단
+
+사이드바 **네트워크 진단**에서 backend가 실행되는 Windows PC의 IPv4 인터페이스·기본 게이트웨이·외부 TCP·DNS를 수동 검사합니다. 브라우저가 열린 다른 PC나 등록 장비 내부 설정을 진단하는 기능이 아닙니다.
+
+- 외부 접속 대상과 로컬 이력 저장 안내를 확인한 뒤 진단을 시작합니다.
+- 기본 대상은 `1.1.1.1:443`, 도메인은 `example.com`입니다. `netwatch.diagnostics` 설정으로 변경할 수 있으며 외부 ICMP는 기본 비활성화입니다.
+- PASS·FAIL·UNKNOWN·SKIPPED 결과와 원인 후보·근거·권장 점검을 구분합니다. ICMP 무응답이나 단일 외부 대상 실패로 장비/인터넷 고장을 확정하지 않습니다.
+- 동시 진단 1건, 기본 검사 제한 4초·전체 20초·시작 간격 30초입니다. 진행 상태는 REST로 조회하며 기존 관제 WebSocket을 추가 생성하지 않습니다.
+- 검사 결과와 분석은 PostgreSQL에 저장합니다. 최근 50건과 진단별 상세를 조회하고, 대시보드에서 최근 진단으로 이동할 수 있습니다.
+- IPv6·VPN 분할 경로의 정확한 실제 출구·DNS 캐시 없는 직접 질의는 지원하지 않습니다. 실제 설정 변경이나 대역 스캔을 수행하지 않습니다.
+
 ## 토폴로지 중심 관제
 
 Dashboard에 React Flow 기반 토폴로지와 선택 장비 진단 패널을 추가했습니다. 노드 선택이 기존 성능 차트와 연동되며 WebSocket으로 장비 상태가 갱신됩니다. 배치 이동, 확대·축소, 수동 연결 편집과 브라우저 저장을 지원합니다.
@@ -70,6 +83,7 @@ npm.cmd run dev
 - **Devices**: 장비 등록·수정·삭제, 이름/IP 검색, 종류·상태 필터, 상태·이름·IP·최근 응답 정렬.
 - **Device Detail**: 기본 정보·마지막 응답, 실제 Ping 품질 통계·지연/손실 그래프, Alert와 상태 변경 이력. 기존 시연 장비의 가상 성능 그래프는 별도 표시.
 - **Alerts**: 심각도·상태·장비 필터, 장애 발생과 복구 이력.
+- **Diagnostics**: 백엔드 Windows PC 수동 진단, 진행 상태·검사 결과·원인 후보·진단 이력.
 
 장비를 등록할 때 IPv4를 검증하며 중복 IP는 409 응답으로 거부합니다. 삭제는 장비의 관측을 중단하는 논리 삭제입니다. 지표와 이벤트를 보존하고 기존 IP의 재등록을 막습니다. 복원 UI는 제공하지 않습니다.
 
@@ -172,6 +186,10 @@ npm.cmd run test:browser
 | GET | /api/events | 최근 이벤트 |
 | GET | /api/devices/{id}/events | 장비별 최근 이벤트 |
 | GET | /api/alerts | Alert 조회. severity, status, deviceId 필터 |
+| POST / GET | /api/diagnostics | 확인 후 비동기 진단 실행 / 최근 이력. POST 본문은 approved=true |
+| GET | /api/diagnostics/config | 진단 범위·대상·시간 제한 |
+| GET | /api/diagnostics/{id} | 진단 진행·개별 결과·분석 |
+| GET | /api/diagnostics/{id}/checks | 개별 검사 결과 |
 
 에러는 timestamp, status, message, fieldErrors 구조로 응답합니다. 입력 오류 400, 미존재 장비 404, 중복 IP 409를 구분합니다.
 
@@ -192,7 +210,7 @@ npm.cmd run test:browser
 
 [다크 대시보드](docs/screenshots/dark-dashboard.png) · [모바일](docs/screenshots/dark-mobile.png) · [실제 Ping 상세](docs/screenshots/dark-ping-detail.png) · [장비 목록](docs/screenshots/dark-devices.png) · [Alerts](docs/screenshots/dark-alerts.png)
 
-2026-11-09 최종 검증: 프론트엔드 테스트 20개, 백엔드 테스트 31개, Chrome H2 회귀 14개 흐름과 PostgreSQL 읽기 전용 복원 검증 2개 흐름 통과. 빌드·린트 통과, JavaScript 예외 0건. 실제 Ping은 loopback에서 검증했고 공유기/LAN의 실제 장애·복구는 Mock 검증과 구분합니다. 최신 범위는 [실제 관제 기록](docs/REAL_MONITORING_DARK.md), 이전 구현 이력은 [개발 기록](docs/DEVELOPMENT.md)을 참고하세요.
+2026-11-09 Diagnostics 확장 검증: 프론트엔드 테스트 **25개**, 백엔드 테스트 **52개**, 기존 Chrome H2 회귀 **14개**·진단 Mock **6개**·실제 PostgreSQL 진단 이력 조회 **2개** 흐름 통과. 빌드·린트 통과, JavaScript 예외 0건. 실제 Windows에서 인터페이스·게이트웨이 Ping·외부 TCP·DNS 검사 1건과 PostgreSQL 저장/서버 재시작 후 보존을 확인했습니다. 실제 장애를 강제로 만들지 않았으며 장애 사례는 Mock 검증입니다. 최신 내용은 [진단 개발 기록](docs/NETWORK_DIAGNOSTICS.md), 이전 관제 검증은 [실제 관제 기록](docs/REAL_MONITORING_DARK.md)을 참고하세요.
 
 ## Git 작업 규칙
 
