@@ -1,4 +1,4 @@
-// 설치된 Chrome과 표준 DevTools 프로토콜만 사용한다. 운영 DB에는 요청하지 않는다.
+// 기본 CRUD 검증은 H2 전용이다. --resilience는 설정된 서버에 조회 요청만 보낸다.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtemp, writeFile, access } from 'node:fs/promises'
@@ -47,8 +47,8 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
     return result.result?.value
   }
-  const waitFor = async (expression, description) => {
-    for (let n = 0; n < 100; n++) { if (await evaluate(`Boolean(${expression})`)) return; await delay(200) }
+  const waitFor = async (expression, description, timeoutMs = 20000) => {
+    for (let n = 0; n < timeoutMs / 200; n++) { if (await evaluate(`Boolean(${expression})`)) return; await delay(200) }
     await screenshot('failure.png')
     console.error(JSON.stringify({ failed: description, screenshots: output, javascriptErrors: errors }))
     throw new Error(`확인 실패: ${description}`)
@@ -71,7 +71,32 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this) } };` })
-  if (process.argv.includes('--inspect-mobile')) {
+  if (process.argv.includes('--resilience')) {
+    // 수동으로 별도 검증 서버만 재시작한다. 이 모드는 DB에 쓰기 요청을 보내지 않는다.
+    const inventory = await (await fetch(`${appUrl}/api/devices`)).json()
+    assert.ok(Array.isArray(inventory) && inventory.length > 0, '읽기 검증할 장비가 필요합니다')
+    await navigate('/')
+    await waitFor(`document.querySelectorAll('.topology-device').length === ${inventory.length} && document.querySelector('.connection.connected')`, '기존 장비 및 소켓 초기 동기화')
+    await evaluate("window.__qaNativeNow = Date.now; Date.now = () => window.__qaNativeNow() + 45000")
+    await waitFor("document.querySelector('.device-inspector .freshness-stale')", '연결 중 표본 노후화 표시')
+    assert.ok(await evaluate("document.querySelector('.connection.connected') !== null"))
+    checks.push('소켓 연결과 별개인 측정 데이터 노후화 표시 (시계 주입 테스트)')
+    await evaluate("Date.now = window.__qaNativeNow; document.querySelector('button[aria-label=\"데이터 새로고침\"]').click()")
+    await waitFor("document.querySelector('.device-inspector .freshness-fresh')", '표본 시간 복원 및 REST 동기화')
+    const syncBefore = await evaluate("document.querySelector('.stream-timestamps').textContent")
+    console.log('RESILIENCE_READY_FOR_RESTART')
+    await waitFor("document.querySelector('.connection')?.textContent.includes('재연결')", '검증용 백엔드 중단 감지', 90000)
+    assert.equal(await evaluate("document.querySelectorAll('.topology-device').length"), inventory.length, '중단 중 마지막 관측값 유지')
+    console.log('RESILIENCE_DISCONNECTED')
+    await waitFor(`document.querySelector('.connection.connected') && document.querySelectorAll('.topology-device').length === ${inventory.length} && document.querySelector('.stream-timestamps').textContent !== ${JSON.stringify(syncBefore)}`, '서버 재시작 후 소켓·장비 복원', 90000)
+    const restored = await (await fetch(`${appUrl}/api/devices`)).json()
+    assert.deepEqual(restored.map(device => device.id), inventory.map(device => device.id), 'PostgreSQL 장비 보존')
+    assert.equal(await evaluate("window.__qaSockets.filter(socket => socket.url.endsWith('/ws') && socket.readyState === 1).length"), 1, '재시작 후 중복 소켓 방지')
+    assert.deepEqual(errors, [])
+    checks.push('실제 검증 서버 종료·재시작 · PostgreSQL 장비 유지 · 단일 소켓 재연결')
+    await screenshot('server-restart-restored.png')
+    console.log(JSON.stringify({ checks, screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--inspect-mobile')) {
     await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
     await navigate('/')
     await delay(1500)
