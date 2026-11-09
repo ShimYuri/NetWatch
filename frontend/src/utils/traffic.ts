@@ -100,3 +100,9 @@ export function formatBytes(value: string | null) {
   const exponent = Math.min(4, Math.floor(Math.log(n) / Math.log(1024)))
   return `${(n / 1024 ** exponent).toFixed(2)} ${['B', 'KiB', 'MiB', 'GiB', 'TiB'][exponent]}`
 }
+
+export function formatMbps(value: number | null) {
+  if (value === null) return '데이터 없음'
+  if (value > 0 && value < 0.001) return '<0.001 Mbps'
+  return `${value.toLocaleString('ko-KR', { maximumFractionDigits: 3 })} Mbps`
+}

@@ -177,7 +177,8 @@ export async function runTrafficChecks(qa) {
   })
   await call('Page.addScriptToEvaluateOnNewDocument', {
     source:
-      'window.__qaSentFrames=[]; const trafficSend=WebSocket.prototype.send; WebSocket.prototype.send=function(s){window.__qaSentFrames.push(String(s));return trafficSend.call(this,s)}',
+      `window.__qaSentFrames=[]; const trafficSend=WebSocket.prototype.send; WebSocket.prototype.send=function(s){window.__qaSentFrames.push(String(s));return trafficSend.call(this,s)};
+      const TrafficMockSocket=window.WebSocket;window.WebSocket=class extends TrafficMockSocket {constructor(...args){super(...args);this.addEventListener('message',event=>{const frame=String(event.data);if(frame.includes('destination:/topic/traffic')){try{const sample=JSON.parse(frame.substring(frame.indexOf(String.fromCharCode(10,10))+2).split(String.fromCharCode(0))[0]);if(![701,702].includes(sample.deviceId))event.stopImmediatePropagation()}catch{}}})}}`,
   })
   async function deliver(row) {
     await waitFor(

@@ -57,14 +57,14 @@ export async function enableSnmp(view: SnmpView, signal: AbortSignal) {
           expectedIp: view.expectedIp,
           fingerprint: view.networkFingerprint,
         },
-        { signal },
+        { signal, timeout: 30000 },
       )
     ).data,
   )
 }
 export async function testSnmp(id: number, signal: AbortSignal) {
   return snmp(
-    (await api.post<unknown>(`/devices/${id}/snmp/test`, {}, { signal })).data,
+    (await api.post<unknown>(`/devices/${id}/snmp/test`, {}, { signal, timeout: 30000 })).data,
   )
 }
 export async function disableSnmp(id: number, signal: AbortSignal) {

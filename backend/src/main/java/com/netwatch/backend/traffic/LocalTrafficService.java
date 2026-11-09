@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class LocalTrafficService {
+  private static final org.slf4j.Logger log =
+      org.slf4j.LoggerFactory.getLogger(LocalTrafficService.class);
   private final DeviceRepository devices;
   private final LocalNetworkInventory network;
   private final LocalTrafficReader reader;
@@ -42,6 +44,7 @@ public class LocalTrafficService {
         if (rows.isEmpty()) throw new IllegalStateException();
         store.record(local.getId(), rows);
       } catch (Exception ex) {
+        log.warn("로컬 트래픽 수집 실패: deviceId={} type={}", local.getId(), ex.getClass().getSimpleName());
         if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
         rates.forget(local.getId(), Source.LOCAL_OS);
         store.record(

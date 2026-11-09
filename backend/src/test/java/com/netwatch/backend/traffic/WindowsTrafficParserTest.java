@@ -54,4 +54,19 @@ class WindowsTrafficParserTest {
             new WindowsTrafficReader(JsonMapper.builder().build())
                 .parse(row.replace("\"tx\":\"10\"", "\"tx\":\"-1\""), network()));
   }
+
+  @Test
+  void windowsBracedGuidIsNormalizedToStableId() {
+    var reader = new WindowsTrafficReader(JsonMapper.builder().build());
+    var canonical = reader.parse(row, network()).getFirst();
+    var braced =
+        reader
+            .parse(
+                row.replace(
+                    "11111111-1111-1111-1111-111111111111",
+                    "{11111111-1111-1111-1111-111111111111}"),
+                network())
+            .getFirst();
+    assertEquals(canonical.interfaceId(), braced.interfaceId());
+  }
 }

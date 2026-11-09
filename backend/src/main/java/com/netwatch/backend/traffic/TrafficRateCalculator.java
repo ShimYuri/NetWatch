@@ -34,7 +34,8 @@ public class TrafficRateCalculator {
     double seconds =
         Duration.between(before.counterAt(), now.counterAt()).toNanos() / 1_000_000_000d;
     // 재연결·재부팅·IF-MIB 불연속·카운터 감소는 새 기준점이다. 음수나 추정 속도를 만들지 않는다.
-    if (before.counterBits() != now.counterBits() || !Objects.equals(before.epoch(), now.epoch())
+    if (before.counterBits() != now.counterBits()
+        || !Objects.equals(before.epoch(), now.epoch())
         || now.rxBytes().compareTo(before.rxBytes()) < 0
         || now.txBytes().compareTo(before.txBytes()) < 0)
       return new Rates(null, null, Status.COUNTER_RESET);

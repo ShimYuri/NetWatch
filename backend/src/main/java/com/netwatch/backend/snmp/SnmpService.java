@@ -119,8 +119,9 @@ public class SnmpService {
       if (!scope.passiveAllowed()
           || !Ipv4Subnet.parse(scope.passiveCidr()).host(ip)
           || ip.equals(scope.network().ipv4())) throw new IllegalArgumentException();
-      DiscoveryRouteGuard.requireDefaultRoute(scope, routes.routes());
-      DiscoveryRouteGuard.requireTargetOnLink(scope, ip, routes.routes());
+      var snapshot = routes.routes();
+      DiscoveryRouteGuard.requireDefaultRoute(scope, snapshot);
+      DiscoveryRouteGuard.requireTargetOnLink(scope, ip, snapshot);
       if (!routes.interfaceMatches(scope)) throw new IllegalArgumentException();
     } catch (Exception ex) {
       throw problem(HttpStatus.CONFLICT, "현재 직접 연결된 사설 LAN의 승인된 원격 장비만 SNMP로 수집합니다.");
@@ -134,6 +135,7 @@ public class SnmpService {
       var p = profile(id);
       var e = repository.findById(id).orElse(null);
       if (e == null
+          || d.getCollectionMode() != CollectionMode.PING
           || !e.enabled
           || !d.isSnmpEnabled()
           || p == null

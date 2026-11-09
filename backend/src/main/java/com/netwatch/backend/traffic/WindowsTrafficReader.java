@@ -18,13 +18,14 @@ public class WindowsTrafficReader implements LocalTrafficReader {
   static final String SCRIPT =
       """
 $ErrorActionPreference='Stop'; [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);
-$items=@(Get-NetAdapter -IncludeHidden | Select-Object -First 32 | ForEach-Object {
+function SumCounts($values){[decimal]$total=0;foreach($v in $values){if($null -eq $v){return $null};$total += [decimal]$v};return [string]$total}
+$items=@(Get-NetAdapter -IncludeHidden | Sort-Object -Property @{Expression={if($_.InterfaceIndex -eq [int]$env:NETWATCH_TRAFFIC_IFINDEX){0}else{1}}} | Select-Object -First 32 | ForEach-Object {
   $a=$_; $s=$null; try {$s=$a | Get-NetAdapterStatistics -ErrorAction Stop} catch {}
   function CountValue($v){ if($null -eq $v){return $null};return [string]$v }
   [pscustomobject]@{id=[string]$a.InterfaceGuid;index=[int]$a.InterfaceIndex;name=[string]$a.Name;up=([int]$a.InterfaceOperationalStatus -eq 1);virtual=[bool]$a.Virtual;type=[int]$a.InterfaceType;
-   rx=(CountValue $s.ReceivedBytes);tx=(CountValue $s.SentBytes);rxPackets= $(if($null -ne $s){[string]([decimal]$s.ReceivedUnicastPackets+[decimal]$s.ReceivedMulticastPackets+[decimal]$s.ReceivedBroadcastPackets)}else{$null});txPackets= $(if($null -ne $s){[string]([decimal]$s.SentUnicastPackets+[decimal]$s.SentMulticastPackets+[decimal]$s.SentBroadcastPackets)}else{$null});
-   errors= $(if($null -ne $s){[string]([decimal]$s.ReceivedPacketErrors+[decimal]$s.OutboundPacketErrors)}else{$null});
-   discards= $(if($null -ne $s){[string]([decimal]$s.ReceivedDiscardedPackets+[decimal]$s.OutboundDiscardedPackets)}else{$null});
+   rx=(CountValue $s.ReceivedBytes);tx=(CountValue $s.SentBytes);rxPackets= (SumCounts @($s.ReceivedUnicastPackets,$s.ReceivedMulticastPackets,$s.ReceivedBroadcastPackets));txPackets= (SumCounts @($s.SentUnicastPackets,$s.SentMulticastPackets,$s.SentBroadcastPackets));
+   errors= (SumCounts @($s.ReceivedPacketErrors,$s.OutboundPacketErrors));
+   discards= (SumCounts @($s.ReceivedDiscardedPackets,$s.OutboundDiscardedPackets));
    epoch=([string]$a.InterfaceGuid+':'+[string]$a.MediaConnectionState);at=[DateTime]::UtcNow.ToString('o');error= $(if($null -eq $s){'STATISTICS_UNAVAILABLE'}else{$null})}
 }); ConvertTo-Json -InputObject $items -Depth 4 -Compress
 """;
@@ -40,11 +41,13 @@ $items=@(Get-NetAdapter -IncludeHidden | Select-Object -First 32 | ForEach-Objec
   public List<Observation> read(LocalNetworkSnapshot network) throws Exception {
     if (closing || !System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win"))
       throw new IllegalStateException("WINDOWS_COLLECTOR_UNAVAILABLE");
-    Process p =
+    var builder =
         new ProcessBuilder(
                 "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", SCRIPT)
-            .redirectErrorStream(true)
-            .start();
+            .redirectErrorStream(true);
+    if (network.interfaceIndex() != null && network.interfaceIndex() > 0)
+      builder.environment().put("NETWATCH_TRAFFIC_IFINDEX", network.interfaceIndex().toString());
+    Process p = builder.start();
     processes.add(p);
     FutureTask<byte[]> bytes = new FutureTask<>(() -> p.getInputStream().readNBytes(131073));
     Thread.ofVirtual().start(bytes);
@@ -70,6 +73,8 @@ $items=@(Get-NetAdapter -IncludeHidden | Select-Object -First 32 | ForEach-Objec
     List<Observation> result = new ArrayList<>();
     for (JsonNode row : rows) {
       String id = row.path("id").asString();
+      if (id.startsWith("{") && id.endsWith("}")) id = id.substring(1, id.length() - 1);
+      id = id.toLowerCase(Locale.ROOT);
       if (!id.matches("[0-9a-fA-F-]{36}"))
         throw new IllegalArgumentException("INVALID_INTERFACE_ID");
       int type = row.path("type").asInt();

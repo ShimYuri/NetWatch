@@ -7,6 +7,7 @@ import {
   isTrafficStale,
   trafficChartRows,
   formatBytes,
+  formatMbps,
 } from '../src/utils/traffic.ts'
 const t = (id, seconds, overrides = {}) => ({
   id,
@@ -94,4 +95,11 @@ test('미측정 누적량과 실제 0 바이트를 구분한다', () => {
   assert.equal(formatBytes(null), '데이터 없음')
   assert.equal(formatBytes('0'), '0 B')
   assert.equal(formatBytes('1048576'), '1.00 MiB')
+})
+
+test('작은 실측 트래픽을 반올림해 0 Mbps로 오인하지 않는다', () => {
+  assert.equal(formatMbps(null), '데이터 없음')
+  assert.equal(formatMbps(0), '0 Mbps')
+  assert.equal(formatMbps(0.0001), '<0.001 Mbps')
+  assert.equal(formatMbps(0.023), '0.023 Mbps')
 })

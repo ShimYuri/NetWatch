@@ -213,7 +213,7 @@ public class Snmp4jReader implements SnmpReader {
         epoch,
         Instant.now(),
         Source.SNMP,
-        null);
+        pdu.get(2).getVariable() instanceof Integer32 ? null : "OPER_STATUS_UNSUPPORTED");
   }
 
   static BigInteger counter(VariableBinding v) {

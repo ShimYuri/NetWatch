@@ -235,4 +235,23 @@ class SnmpIntegrationTest {
     assertNotNull(samples.getLast().rxMbps());
     assertEquals(DeviceStatus.UNKNOWN, devices.findById(device.getId()).orElseThrow().getStatus());
   }
+
+  @Test
+  void changingMonitoringModeRevokesEffectiveSnmpPermission() {
+    enable();
+    var d = devices.findById(device.getId()).orElseThrow();
+    d.configure(
+        d.getName(),
+        d.getType(),
+        d.getIpAddress(),
+        null,
+        true,
+        CollectionMode.SIMULATION,
+        SimulationScenario.NORMAL);
+    devices.saveAndFlush(d);
+    clearInvocations(reader);
+    assertFalse(service.view(d.getId()).configurationReady());
+    assertThrows(Exception.class, () -> service.collect(d.getId()));
+    verifyNoInteractions(reader);
+  }
 }

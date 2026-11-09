@@ -8,9 +8,10 @@ import {
   trafficKey,
   isTrafficStale,
   formatBytes,
+  formatMbps,
   trafficStatusLabel,
 } from '../../utils/traffic'
-import { formatDate, formatNumber } from '../../utils/format'
+import { formatDate } from '../../utils/format'
 import { LiveMetricChart } from './LiveMetricChart'
 import { EmptyState } from '../ui/PageState'
 import type { DeviceMetricMessage } from '../../types/monitoring'
@@ -80,7 +81,7 @@ export const TrafficPanel = memo(function TrafficPanel({
           <h2>실시간 인터페이스 트래픽</h2>
         </div>
         <span className="source-badge">
-          {latest?.dataSource === 'SNMP'
+          {!latest ? '실측 출처 없음' : latest.dataSource === 'SNMP'
             ? 'SNMP · 해당 인터페이스'
             : 'LOCAL OS · 실행 PC'}
         </span>
@@ -181,7 +182,7 @@ export const TrafficPanel = memo(function TrafficPanel({
               <span>↓ 수신 RX</span>
               <strong>
                 {validRate
-                  ? formatNumber(latest.rxMbps, ' Mbps')
+                ? formatMbps(latest.rxMbps)
                   : '데이터 없음'}
               </strong>
               <small>누적 {formatBytes(latest.rxBytes)}</small>
@@ -190,7 +191,7 @@ export const TrafficPanel = memo(function TrafficPanel({
               <span>↑ 송신 TX</span>
               <strong>
                 {validRate
-                  ? formatNumber(latest.txMbps, ' Mbps')
+                ? formatMbps(latest.txMbps)
                   : '데이터 없음'}
               </strong>
               <small>누적 {formatBytes(latest.txBytes)}</small>
@@ -245,7 +246,7 @@ export function TrafficMini({ deviceId }: { deviceId: number }) {
       </strong>
       <br />
       {latest.status === 'OK' && !isTrafficStale(latest, now)
-        ? `RX ${formatNumber(latest.rxMbps, ' Mbps')} / TX ${formatNumber(latest.txMbps, ' Mbps')}`
+        ? `RX ${formatMbps(latest.rxMbps)} / TX ${formatMbps(latest.txMbps)}`
         : '현재 속도 데이터 없음'}
       <br />
       {formatDate(latest.counterAt)}

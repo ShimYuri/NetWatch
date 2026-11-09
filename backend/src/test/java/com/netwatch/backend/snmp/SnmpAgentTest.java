@@ -131,4 +131,14 @@ class SnmpAgentTest {
     p.setCommunity("test-only-community");
     assertTrue(p.ready());
   }
+
+  @Test
+  void missingOperStatusIsUnsupportedRatherThanDeviceDown() {
+    var pdu = new PDU();
+    for (var oid : Snmp4jReader.COLUMNS)
+      pdu.add(new VariableBinding(new OID(oid + ".1"), Null.noSuchInstance));
+    var observation = Snmp4jReader.decode(1, pdu);
+    assertEquals("OPER_STATUS_UNSUPPORTED", observation.errorCode());
+    assertNull(observation.rxBytes());
+  }
 }
