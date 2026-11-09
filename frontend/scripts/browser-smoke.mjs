@@ -30,9 +30,11 @@ try {
   socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject })
   let sequence = 0
+  let intercept
   const pending = new Map()
   socket.onmessage = message => {
     const data = JSON.parse(message.data)
+    if (data.method === 'Fetch.requestPaused' && intercept) void intercept(data.params).catch(error => errors.push(String(error)))
     if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text)
     if (data.id) { const handlers = pending.get(data.id); pending.delete(data.id); if (data.error) handlers?.reject(new Error(JSON.stringify(data.error))); else handlers?.resolve(data.result) }
   }
@@ -71,7 +73,76 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this) } };` })
-  if (process.argv.includes('--resilience')) {
+  if (process.argv.includes('--diagnostics')) {
+    // 진단 API만 가로채므로 장애 UI 검증에서 실제 외부 서버 접속이나 네트워크 설정 변경이 없다.
+    const types = ['INTERFACES', 'GATEWAY', 'EXTERNAL_TCP', 'EXTERNAL_ICMP', 'DNS', 'MONITORING']
+    const stamp = new Date(Date.now() - 60000).toISOString()
+    const result = (id, state = 'COMPLETED') => ({ id, version: state === 'RUNNING' ? 1 : 12, startedAt: stamp, completedAt: state === 'RUNNING' ? null : stamp, deadlineAt: new Date(Date.now() + 20000).toISOString(), state, overallStatus: state === 'RUNNING' ? null : 'ATTENTION', targetScope: 'BACKEND_HOST_IPV4', summary: state === 'RUNNING' ? '수동 진단을 실행하고 있습니다.' : '확인이 필요한 관측 결과가 있습니다.', currentCheck: state === 'RUNNING' ? 'GATEWAY' : null, checkStartedAt: state === 'RUNNING' ? stamp : null,
+      checks: types.slice(0, state === 'RUNNING' ? 1 : 6).map((checkType, index) => ({ checkType, target: index === 2 ? '1.1.1.1:443' : 'Mock target', status: ['PASS', 'FAIL', 'PASS', 'SKIPPED', 'UNKNOWN', 'SKIPPED'][index], latencyMs: index === 2 ? 8 : null, message: index === 1 ? '게이트웨이 ICMP 응답을 받지 못했습니다.' : 'Mock 관측 결과', errorCode: index === 4 ? 'CHECK_TIMEOUT' : null, details: 'Mock 검사입니다. 실제 외부 통신 없음. ICMP 정책 및 DNS 캐시를 확인하세요.', startedAt: stamp, completedAt: stamp })),
+      findings: state === 'RUNNING' ? [] : [{ category: 'MIXED_EVIDENCE', description: 'ICMP 제한 가능성, 고장을 확정하지 않습니다.', evidence: '게이트웨이 Ping 실패 · 외부 TCP 성공', recommendation: '게이트웨이 ICMP 정책을 확인하세요.' }],
+    })
+    let launchedAt = 0
+    let posts = 0
+    let failReads = false
+    let noHistory = true
+    intercept = async ({ requestId, request }) => {
+      const path = new URL(request.url).pathname
+      let code = 200
+      let body
+      if (failReads && request.method === 'GET') { code = 503; body = { message: 'Mock 진단 조회 오류' } }
+      else if (path.endsWith('/config')) body = { targetScope: 'BACKEND_HOST_IPV4', externalIp: '1.1.1.1', externalPort: 443, dnsName: 'example.com', externalIcmp: false, checkTimeoutMs: 4000, totalTimeoutMs: 20000, cooldownMs: 1000 }
+      else if (request.method === 'POST') { assert.deepEqual(JSON.parse(request.postData), { approved: true }); posts++; launchedAt = Date.now(); code = 202; body = result(3, 'RUNNING') }
+      else if (/\/\d+$/.test(path)) body = result(Number(path.split('/').at(-1)), path.endsWith('/3') && Date.now() - launchedAt < 2500 ? 'RUNNING' : 'COMPLETED')
+      else body = noHistory ? [] : [ ...(launchedAt ? [result(3, Date.now() - launchedAt < 2500 ? 'RUNNING' : 'COMPLETED')] : []), result(2), result(1) ].map(s => ({ ...s, checks: [], findings: [] }))
+      await call('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') })
+    }
+    await call('Fetch.enable', { patterns: [{ urlPattern: '*://*/api/diagnostics*', requestStage: 'Request' }] })
+    await navigate('/diagnostics')
+    await waitFor("document.body.textContent.includes('아직 진단 이력이 없습니다')", '진단 이력 빈 상태')
+    checks.push('처음 실행 시 빈 이력과 검사 범위 안내')
+    noHistory = false
+    await evaluate("document.querySelector('[aria-label=\"진단 이력 새로고침\"]').click()")
+    await waitFor("document.querySelectorAll('.diagnostic-result').length === 6", '이력의 모든 성공·실패·확인 불가·생략 결과')
+    await assertDark()
+    assert.ok(await evaluate("document.body.textContent.includes('이 브라우저의 PC나 등록 장비 내부 설정을 검사하는 기능이 아닙니다')"))
+    assert.equal(await evaluate("document.querySelector('.diagnostic-start button').disabled"), true, '외부 연결 안내 확인 전 실행 차단')
+    checks.push('검사 범위·대상 안내 · 명시적 확인 전 실행 차단')
+    await evaluate("document.querySelector('.diagnostic-consent input').click()")
+    await clickText('진단 시작')
+    await waitFor("document.querySelector('.diagnostic-steps [aria-current=\"step\"]')?.textContent.includes('게이트웨이')", '검사 진행 단계 표시')
+    assert.equal(await evaluate("document.querySelector('.diagnostic-start button').disabled"), true)
+    await waitFor("document.querySelectorAll('.diagnostic-result').length === 6 && document.querySelector('.diagnostic-progress h2')?.textContent === '점검 필요'", '자동 폴링 완료')
+    assert.equal(posts, 1)
+    checks.push('진단 시작 POST 1회 · 중복 실행 차단 · 검사 진행/완료 자동 반영')
+    await evaluate("document.querySelector('.diagnostic-result details summary').click()")
+    assert.ok(await evaluate("document.querySelector('.diagnostic-result details').open"))
+    assert.ok(await evaluate("document.querySelector('.diagnostic-findings').textContent.includes('고장을 확정하지 않습니다')"))
+    await screenshot('diagnostics-desktop.png')
+    await evaluate("document.querySelector('.diagnostic-history li:last-child button').focus()")
+    await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 })
+    await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 })
+    await waitFor("location.search.includes('session=1') && document.querySelector('.diagnostic-progress .eyebrow')?.textContent === 'SESSION #1'", '키보드로 과거 이력 선택')
+    checks.push('실측 결과와 원인 후보 분리 · 상세 펼치기 · 키보드 이력 선택')
+    failReads = true
+    await evaluate("document.querySelector('[aria-label=\"진단 이력 새로고침\"]').click()")
+    await waitFor("document.body.textContent.includes('Mock 진단 조회 오류')", 'API 오류 표시')
+    assert.equal(posts, 1, '조회 실패 시 POST 자동 재전송 금지')
+    failReads = false
+    await evaluate("document.querySelector('[aria-label=\"진단 이력 새로고침\"]').click()")
+    await waitFor("!document.body.textContent.includes('Mock 진단 조회 오류')", '오류 복구')
+    checks.push('API 오류·이력 유지·조회 복구 · POST 자동 재전송 없음')
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+    await navigate('/diagnostics?session=3')
+    await waitFor("document.querySelectorAll('.diagnostic-result').length === 6", '모바일 진단')
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), '모바일 가로 넘침')
+    await screenshot('diagnostics-mobile.png')
+    checks.push('390px 다크 테마 반응형 · 기존 단일 WebSocket 유지')
+    await navigate('/')
+    await waitFor("document.querySelector('.diagnostic-summary a')?.href.includes('/diagnostics?session=3')", '대시보드 최근 진단 연동')
+    await waitFor("window.__qaSockets.filter(s => s.url.endsWith('/ws') && s.readyState === 1).length === 1", '기존 관제 소켓 하나만 연결')
+    assert.deepEqual(errors, [])
+    console.log(JSON.stringify({ checks, screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--resilience')) {
     // 수동으로 별도 검증 서버만 재시작한다. 이 모드는 DB에 쓰기 요청을 보내지 않는다.
     const inventory = await (await fetch(`${appUrl}/api/devices`)).json()
     assert.ok(Array.isArray(inventory) && inventory.length > 0, '읽기 검증할 장비가 필요합니다')
