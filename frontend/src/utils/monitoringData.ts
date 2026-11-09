@@ -7,15 +7,19 @@ const nullableNumber = (v: unknown) => v === null || (number(v) && v >= 0)
 const nullablePercent = (v: unknown) => v === null || percent(v)
 const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
 const id = (v: unknown) => number(v) && Number.isSafeInteger(v) && v > 0
-const source = (v: unknown) => v === 'PING' || v === 'SIMULATION'
+const source = (v: unknown) => v === 'PING' || v === 'LOCAL_INTERFACE' || v === 'SIMULATION'
 const statuses = ['UNKNOWN', 'ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'COLLECTION_ERROR']
 
 // 네트워크 경계에서는 타입 단언 대신 필드와 범위를 검증한다.
 export function isMetric(v: unknown): v is DeviceMetricMessage {
   return record(v) && id(v.deviceId) && typeof v.deviceName === 'string'
     && typeof v.reachable === 'boolean' && date(v.collectedAt)
-    && nullableNumber(v.latencyMs) && (percent(v.packetLossPercent) || (typeof v.collectionError === 'string' && v.packetLossPercent === null))
+    && nullableNumber(v.latencyMs) && (percent(v.packetLossPercent) || ((typeof v.collectionError === 'string' || v.dataSource === 'LOCAL_INTERFACE') && v.packetLossPercent === null))
     && (v.collectionError == null || (typeof v.collectionError === 'string' && v.collectionError.length <= 100 && !v.reachable && v.latencyMs === null && v.packetLossPercent === null))
+    && (v.dataSource !== 'LOCAL_INTERFACE' || (v.latencyMs === null && v.packetLossPercent === null))
+    && (v.consecutiveFailures == null || (number(v.consecutiveFailures) && Number.isSafeInteger(v.consecutiveFailures) && v.consecutiveFailures >= 0))
+    && (v.collectionGapSeconds == null || nullableNumber(v.collectionGapSeconds))
+    && (v.observationDetails == null || (typeof v.observationDetails === 'string' && v.observationDetails.length <= 16000))
     && (v.deviceStatus == null || statuses.includes(String(v.deviceStatus)))
     && (v.lastRespondedAt == null || date(v.lastRespondedAt))
     && nullablePercent(v.cpuPercent) && nullablePercent(v.memoryPercent)
@@ -26,7 +30,7 @@ export function isStatus(v: unknown): v is DeviceStatusMessage {
   return record(v) && id(v.deviceId) && typeof v.deviceName === 'string'
     && statuses.includes(String(v.status))
     && typeof v.reachable === 'boolean' && date(v.statusChangedAt)
-    && nullableNumber(v.latencyMs) && (percent(v.packetLossPercent) || (v.status === 'COLLECTION_ERROR' && v.packetLossPercent === null))
+    && nullableNumber(v.latencyMs) && (percent(v.packetLossPercent) || ((v.status === 'COLLECTION_ERROR' || v.dataSource === 'LOCAL_INTERFACE') && v.packetLossPercent === null))
 }
 export function isEvent(v: unknown): v is MonitoringEventMessage {
   return record(v) && id(v.eventId) && id(v.deviceId) && typeof v.deviceName === 'string'

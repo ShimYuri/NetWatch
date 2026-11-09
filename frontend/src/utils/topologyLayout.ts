@@ -59,10 +59,10 @@ export function addTopologyLink(layout: TopologyLayout, link: TopologyLink, devi
 }
 
 export function defaultTopologyPositions(devices: Device[]): Record<string, TopologyPoint> {
-  const columns = { ROUTER: 0, SWITCH: 1, SERVER: 2 }
-  const rows = { ROUTER: 0, SWITCH: 0, SERVER: 0 }
+  const columns = { ROUTER: 0, SWITCH: 1, SERVER: 2, COMPUTER: 2 }
+  const rows = { ROUTER: 0, SWITCH: 0, SERVER: 0, COMPUTER: 0 }
   // 타입별로 정렬하되 장비 간 실제 연결은 추측해서 생성하지 않는다.
   return Object.fromEntries([...devices].sort((a, b) => a.id - b.id).map(device => [
-    deviceKey(device), { x: columns[device.type] * 285, y: rows[device.type]++ * 155 },
+    deviceKey(device), { x: columns[device.type] * 285, y: rows[device.type === 'COMPUTER' ? 'SERVER' : device.type]++ * 155 },
   ]))
 }

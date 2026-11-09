@@ -1,3 +1,4 @@
+import { LocalInterfaceHistory } from './LocalInterfaceHistory'
 import { memo, useMemo } from 'react'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DeviceMetricMessage } from '../../types/monitoring'
@@ -17,6 +18,7 @@ export const LiveMetricChart = memo(function LiveMetricChart({ deviceName, metri
   const axes = <><CartesianGrid strokeDasharray="3 5" vertical={false} stroke="var(--border-subtle)" /><XAxis dataKey="time" tickLine={false} axisLine={false} minTickGap={45} tick={{ fontSize: 10, fill: 'var(--text-muted)' }} /><Tooltip contentStyle={{ borderRadius: 10, border: '1px solid var(--border)', fontSize: 12, background: 'var(--surface)', color: 'var(--text-primary)' }} /></>
   const simulated = collectionMode === 'SIMULATION'
   const empty = <EmptyState title="수집 데이터를 기다리고 있습니다" description="첫 번째 수집이 완료되면 그래프가 표시됩니다." />
+  if (collectionMode === 'LOCAL_INTERFACE') return <LocalInterfaceHistory history={metricHistory} />
   return <section className="chart-grid" aria-label={`${deviceName} 성능 그래프`}>
     {simulated && <><article className="panel"><div className="panel-heading"><div><span className="eyebrow">RESOURCE USAGE</span><h2>CPU · 메모리</h2></div><SourceBadge source={collectionMode} /></div>
       {data.length === 0 ? empty : <>

@@ -3,7 +3,7 @@ import type { DeviceStatus } from '../types/device'
 export const statusLabel: Record<DeviceStatus, string> = {
   UNKNOWN: '확인 중', ONLINE: '정상', WARNING: '경고', CRITICAL: '심각', OFFLINE: '응답 없음', COLLECTION_ERROR: '수집 오류',
 }
-export const typeLabel = { ROUTER: '라우터', SWITCH: '스위치', SERVER: '서버' }
+export const typeLabel = { ROUTER: '라우터', SWITCH: '스위치', SERVER: '서버', COMPUTER: '컴퓨터' }
 export function formatDate(value: string | null | undefined) {
   return value ? new Date(value).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '응답 기록 없음'
 }

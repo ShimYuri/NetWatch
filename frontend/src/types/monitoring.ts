@@ -8,6 +8,7 @@ export interface DeviceStatusMessage {
   latencyMs: number | null
   packetLossPercent: number | null
   statusChangedAt: string
+  dataSource?: CollectionMode
 }
 export interface DeviceMetricMessage {
   deviceId: number
@@ -22,6 +23,9 @@ export interface DeviceMetricMessage {
   networkOutMbps: number | null
   dataSource: CollectionMode
   collectionError?: string | null
+  consecutiveFailures?: number | null
+  observationDetails?: string | null
+  collectionGapSeconds?: number | null
   deviceStatus?: DeviceStatus | null
   lastRespondedAt?: string | null
 }

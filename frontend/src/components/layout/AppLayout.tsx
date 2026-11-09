@@ -4,6 +4,7 @@ import { useMonitoring } from '../../context/MonitoringContext'
 import { Icon } from '../ui/Icon'
 import { LoadingState } from '../ui/PageState'
 import { formatDate } from '../../utils/format'
+import { LocalNetworkPanel } from '../monitoring/LocalNetworkPanel'
 import { DiagnosticSummary } from '../diagnostics/DiagnosticSummary'
 
 const links = [
@@ -35,6 +36,7 @@ export function AppLayout() {
         {!connected && <div className="notice warning" role="status">서버 연결을 확인하고 있습니다. 표시된 값은 마지막 수신 데이터이며, 연결되면 자동으로 동기화합니다.</div>}
         {error && <div className="notice danger" role="alert">{error} <button onClick={() => void refresh()}>다시 시도</button></div>}
         {invalidMessages > 0 && <div className="notice warning">형식이 올바르지 않은 실시간 메시지 {invalidMessages}개를 제외했습니다.</div>}
+        {(location.pathname === '/' || location.pathname === '/devices') && <LocalNetworkPanel />}
         {location.pathname === '/' && <DiagnosticSummary />}
         <Suspense fallback={<LoadingState />}><Outlet /></Suspense>
         <footer className="page-footer"><span>NETWATCH · LOCAL FIRST</span><span>실제 측정과 시뮬레이션을 구분하여 표시합니다.</span></footer>

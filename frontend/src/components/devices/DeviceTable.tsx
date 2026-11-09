@@ -10,8 +10,8 @@ import { DataFreshness } from '../monitoring/DataFreshness'
 
 const DeviceRow = memo(function DeviceRow({ device, metric, onEdit, onDelete }: { device: Device; metric?: DeviceMetricMessage; onEdit?: (d: Device) => void; onDelete?: (d: Device) => void }) {
   const matching = metric?.dataSource === device.collectionMode ? metric : undefined
-  return <tr><td><div className="device-name"><span className="device-icon"><Icon name={device.type === 'SERVER' ? 'server' : 'network'} size={18} /></span><div><Link to={`/devices/${device.id}`}>{device.name}</Link><small>{device.hostname || typeLabel[device.type]}</small></div></div></td>
-    <td className="mono">{device.ipAddress}</td><td>{typeLabel[device.type]}</td><td><StatusBadge status={device.status} /><DataFreshness metric={matching} /></td>
+  return <tr><td><div className="device-name"><span className="device-icon"><Icon name={device.type === 'COMPUTER' ? 'computer' : device.type === 'SERVER' ? 'server' : 'network'} size={18} /></span><div><Link to={`/devices/${device.id}`}>{device.name}</Link><small>{device.hostname || typeLabel[device.type]}</small></div></div></td>
+    <td className="mono">{device.ipAddress}</td><td>{typeLabel[device.type]}</td><td><StatusBadge status={device.status} source={device.collectionMode} /><DataFreshness metric={matching} /></td>
     <td><SourceBadge source={device.collectionMode} /></td>
     <td className="mono small">{device.lastRespondedAt ? formatDate(device.lastRespondedAt) : '응답 기록 없음'}</td><td className="mono">{formatLatency(matching?.latencyMs)}</td>
     <td><div className="row-actions">{onEdit && <button onClick={() => onEdit(device)} aria-label={`${device.name} 수정`}>수정</button>}{onDelete && <button className="delete-action" onClick={() => onDelete(device)} aria-label={`${device.name} 삭제`}>삭제</button>}<Link to={`/devices/${device.id}`} className="detail-link" aria-label={`${device.name} 상세 보기`}><Icon name="arrow" size={17} /></Link></div></td></tr>

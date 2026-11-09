@@ -10,18 +10,23 @@ import { SourceBadge } from '../ui/StatusBadge'
 import { Icon } from '../ui/Icon'
 import { EmptyState } from '../ui/PageState'
 import { DataFreshness } from '../monitoring/DataFreshness'
+import { useMonitoring } from '../../context/MonitoringContext'
+import { measurementFreshness } from '../../utils/measurement'
 import '@xyflow/react/dist/style.css'
 import './topology.css'
 
 type DeviceNode = Node<{ device: Device; metric?: DeviceMetricMessage; onSelect: (id: number) => void }, 'device'>
 const TopologyDevice = memo(function TopologyDevice({ data, selected }: NodeProps<DeviceNode>) {
   const { device, metric, onSelect } = data
-  return <div className={`topology-device tone-${device.status.toLowerCase()} ${selected ? 'is-selected' : ''}`}>
+  const { now } = useMonitoring()
+  const freshness = measurementFreshness(metric, now)
+  const stale = freshness === 'STALE' || freshness === 'EMPTY'
+  return <div className={`topology-device tone-${stale ? 'unknown' : device.status.toLowerCase()} ${selected ? 'is-selected' : ''}`}>
     <Handle type="target" position={Position.Left} aria-label="연결 도착점" />
     <button type="button" className="topology-node-button nodrag" aria-pressed={selected} onClick={() => onSelect(device.id)} aria-label={`${device.name} · ${statusLabel[device.status]} 선택`}>
-      <span className="topology-node-top"><Icon name={device.type === 'SERVER' ? 'server' : 'network'} size={20} /><span>{typeLabel[device.type]}</span><i className="status-dot" />{statusLabel[device.status]}</span>
+      <span className="topology-node-top"><Icon name={device.type === 'COMPUTER' ? 'computer' : device.type === 'SERVER' ? 'server' : 'network'} size={20} /><span>{typeLabel[device.type]}</span><i className="status-dot" />{stale ? '관측 대기' : device.collectionMode === 'LOCAL_INTERFACE' && device.status === 'OFFLINE' ? '연결 없음' : statusLabel[device.status]}</span>
       <strong title={device.name}>{device.name}</strong><span className="mono">{device.ipAddress}</span>
-      <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric?.collectionError ? '수집 오류' : metric ? metric.reachable ? formatLatency(metric.latencyMs) : '응답 없음' : '수집 대기'}</span></span>
+      <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric?.collectionError ? '수집 오류' : metric ? metric.reachable ? device.collectionMode === 'LOCAL_INTERFACE' ? '인터페이스 연결' : formatLatency(metric.latencyMs) : '응답 없음' : '수집 대기'}</span></span>
       <DataFreshness metric={metric} />
     </button>
     <span className="topology-drag-grip" aria-hidden="true">⠿</span>

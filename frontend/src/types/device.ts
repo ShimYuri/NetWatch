@@ -1,6 +1,6 @@
-export type DeviceType = 'ROUTER' | 'SWITCH' | 'SERVER'
+export type DeviceType = 'ROUTER' | 'SWITCH' | 'SERVER' | 'COMPUTER'
 export type DeviceStatus = 'UNKNOWN' | 'ONLINE' | 'WARNING' | 'CRITICAL' | 'OFFLINE' | 'COLLECTION_ERROR'
-export type CollectionMode = 'PING' | 'SIMULATION'
+export type CollectionMode = 'PING' | 'LOCAL_INTERFACE' | 'SIMULATION'
 export type SimulationScenario = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'DOWN'
 
 export interface Device {
@@ -17,6 +17,10 @@ export interface Device {
   simulationScenario: SimulationScenario
   lastRespondedAt: string | null
   monitoringStartedAt?: string | null
+  localBinding?: 'LOCAL_HOST' | 'PRIMARY_GATEWAY' | null
+  dataSource?: 'REAL' | 'SIMULATION'
+  lastObservedAt?: string | null
+  consecutiveFailures?: number
 }
 
 export type DeviceRequest = Pick<Device, 'name' | 'type' | 'ipAddress' | 'hostname' | 'snmpEnabled' | 'collectionMode' | 'simulationScenario'>
