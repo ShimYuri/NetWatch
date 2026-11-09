@@ -73,7 +73,26 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this) } };` })
-  if (process.argv.includes('--diagnostics')) {
+  if (process.argv.includes('--diagnostics-live')) {
+    // 이미 실행한 진단만 읽는다. 이 모드는 POST·장비 변경·외부 진단 재실행을 하지 않는다.
+    const sessions = await (await fetch(`${appUrl}/api/diagnostics`)).json()
+    assert.ok(sessions.length > 0, '조회할 진단 이력이 필요합니다')
+    const id = sessions.find(s => s.state !== 'RUNNING')?.id
+    assert.ok(id, '완료되거나 중단된 진단이 필요합니다')
+    const saved = await (await fetch(`${appUrl}/api/diagnostics/${id}`)).json()
+    await navigate(`/diagnostics?session=${id}`)
+    await waitFor(`document.querySelectorAll('.diagnostic-result').length === ${saved.checks.length}`, '실제 저장 진단 결과 렌더링')
+    await assertDark()
+    assert.equal(await evaluate("document.querySelectorAll('.diagnostic-findings article').length"), saved.findings.length)
+    assert.ok(await evaluate("document.querySelector('.diagnostic-progress .eyebrow').textContent.includes('SESSION #" + id + "')"))
+    await navigate(`/diagnostics?session=${id}`)
+    await waitFor(`document.querySelectorAll('.diagnostic-result').length === ${saved.checks.length}`, '새로고침 후 저장 이력 복원')
+    const restored = await (await fetch(`${appUrl}/api/diagnostics/${id}`)).json()
+    assert.deepEqual(restored, saved, '읽기 전용 화면 검증 중 저장 내용 보존')
+    await screenshot('diagnostics-live-local-only.png')
+    assert.deepEqual(errors, [])
+    console.log(JSON.stringify({ checks: ['실제 REST 검사 결과·분석 UI 일치', '새로고침 후 이력 복원 · 쓰기 요청 없음'], screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--diagnostics')) {
     // 진단 API만 가로채므로 장애 UI 검증에서 실제 외부 서버 접속이나 네트워크 설정 변경이 없다.
     const types = ['INTERFACES', 'GATEWAY', 'EXTERNAL_TCP', 'EXTERNAL_ICMP', 'DNS', 'MONITORING']
     const stamp = new Date(Date.now() - 60000).toISOString()
