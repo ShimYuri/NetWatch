@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 public class DeviceMonitoringService {
     private final DeviceRepository devices;
     private final PingCollector ping;
+    private final CommittedMessagePublisher inventoryPublisher;
+    private final com.netwatch.backend.localnetwork.LocalNetworkInventory localNetwork;
     private final org.springframework.beans.factory.ObjectProvider<DevelopmentMetricCollector> simulation;
     private final DevicePacketLossTracker lossTracker;
     private final DeviceStatusEvaluator evaluator;
@@ -24,7 +26,9 @@ public class DeviceMonitoringService {
     public DeviceMonitoringService(DeviceRepository devices, PingCollector ping, org.springframework.beans.factory.ObjectProvider<DevelopmentMetricCollector> simulation,
             DevicePacketLossTracker lossTracker, DeviceStatusEvaluator evaluator, PerformanceAlertEvaluator alerts,
             MonitoringEventService events, DeviceMetricService metrics,
-            DeviceMetricPublisher metricPublisher, DeviceStatusPublisher statusPublisher) {
+            DeviceMetricPublisher metricPublisher, DeviceStatusPublisher statusPublisher, com.netwatch.backend.localnetwork.LocalNetworkInventory localNetwork, CommittedMessagePublisher inventoryPublisher) {
+        this.inventoryPublisher=inventoryPublisher;
+        this.localNetwork=localNetwork;
         this.devices = devices; this.ping = ping; this.simulation = simulation; this.lossTracker = lossTracker;
         this.evaluator = evaluator; this.alerts = alerts; this.events = events; this.metrics = metrics;
         this.metricPublisher = metricPublisher; this.statusPublisher = statusPublisher;
@@ -35,6 +39,8 @@ public class DeviceMonitoringService {
         var found = devices.findActiveForUpdate(id);
         if (found.isEmpty()) return;
         Device device = found.get();
+        LocalDateTime now=LocalDateTime.now();Long gap=device.getLastObservedAt()==null?null:java.time.Duration.between(device.getLastObservedAt(),now).getSeconds();
+        if(gap!=null&&gap>30){evaluator.forget(id);lossTracker.forget(id);device.resetProbeStreak();}else gap=null;
         MonitoringSample sample;
         PacketLossResult packetLoss;
         if (device.getCollectionMode() == CollectionMode.SIMULATION) {
@@ -42,13 +48,30 @@ public class DeviceMonitoringService {
             if(collector==null)return;
             sample = collector.collect(device);
             packetLoss = new PacketLossResult(sample.packetLossPercent(), 10);
+        } else if(device.getCollectionMode()==CollectionMode.LOCAL_INTERFACE){
+            var info=localNetwork.current();
+            String error=info.error();
+            if(error==null&&info.hasActiveIpv4()&&!info.connected())error="ROUTE_UNKNOWN";
+            if(info.connected()&&!device.getIpAddress().equals(info.ipv4())){
+                if(devices.existsByIpAddressAndIdNot(info.ipv4(),id))error="LOCAL_IP_CONFLICT";
+                else{device.moveLocalAddress(info.ipv4());evaluator.forget(id);lossTracker.forget(id);
+                    inventoryPublisher.send("/topic/inventory",java.util.Map.of("deviceId",id,"action","UPDATED"));}
+            }
+            sample=new MonitoringSample(error==null&&info.connected(),null,null,null,null,null,null,CollectionMode.LOCAL_INTERFACE,now,error,info.describe(),gap);
+            packetLoss=new PacketLossResult(0,0);
         } else {
-            PingResult result = ping.ping(device.getIpAddress());
+            String mappingError=null;
+            if("PRIMARY_GATEWAY".equals(device.getLocalBinding())){
+                var info=localNetwork.current();
+                if(info.error()!=null||info.gateway()==null)mappingError="GATEWAY_UNKNOWN";
+                else if(!device.getIpAddress().equals(info.gateway()))mappingError="GATEWAY_MAPPING_CHANGED";
+            }
+            PingResult result = mappingError==null?ping.ping(device.getIpAddress()):PingResult.error(mappingError);
             packetLoss = result.collectionError() == null
                     ? lossTracker.recordAndCalculatePacketLoss(id, result.reachable()) : new PacketLossResult(0, 0);
             sample = new MonitoringSample(result.reachable(), result.latencyMs(),
                     result.collectionError() == null ? packetLoss.packetLossPercent() : null,
-                    null, null, null, null, CollectionMode.PING, LocalDateTime.now(), result.collectionError());
+                    null, null, null, null, CollectionMode.PING, LocalDateTime.now(), result.collectionError(),"source=REAL/PING · Windows ICMP",gap);
         }
         if (sample.reachable()) device.recordResponse(sample.collectedAt());
         DeviceStatus before = device.getStatus();
@@ -58,9 +81,11 @@ public class DeviceMonitoringService {
             device.updateStatus(DeviceStatus.OFFLINE);
         }
         DeviceStatus status = evaluator.evaluateStatus(device, result, packetLoss);
+        if("ROUTE_UNKNOWN".equals(sample.collectionError()))status=DeviceStatus.UNKNOWN;
+        device.recordObservation(sample.reachable(),sample.collectionError()==null,sample.collectedAt());
         events.reconcile(device, EventType.COLLECTION_ERROR,
-                sample.collectionError() == null ? null : EventSeverity.WARNING,
-                "Ping 수집기 오류: " + sample.collectionError() + " (장비 고장 여부를 판단할 수 없습니다)");
+                sample.collectionError() == null||"ROUTE_UNKNOWN".equals(sample.collectionError()) ? null : EventSeverity.WARNING,
+                "실제 관제 확인 불가: " + sample.collectionError() + " (장비 고장 여부를 판단할 수 없습니다)");
         if (sample.collectionError() == null) status = alerts.evaluate(device, sample, status, packetLoss.hasEnoughSamples());
         device.updateStatus(status);
         if (before != status) {

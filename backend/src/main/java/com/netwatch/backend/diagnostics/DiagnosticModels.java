@@ -12,7 +12,9 @@ public final class DiagnosticModels {
     public record CheckResult(CheckType checkType, String target, CheckStatus status, Long latencyMs,
                               String message, String errorCode, String details, Instant startedAt, Instant completedAt) {}
     public record Finding(String category, String description, String evidence, String recommendation) {}
-    public record Adapter(int index, String name, boolean up, boolean virtual, List<String> ipv4) {}
+    public record Adapter(int index, String name, boolean up, boolean virtual, List<String> ipv4, String kind) {
+        public Adapter(int index,String name,boolean up,boolean virtual,List<String> ipv4){this(index,name,up,virtual,ipv4,virtual?"VIRTUAL":"UNKNOWN");}
+    }
     public record Route(int interfaceIndex, String gateway, long metric) {}
     public record Interfaces(List<Adapter> adapters, Route route, String routeNote) {
         public boolean hasActiveIpv4() { return adapters.stream().anyMatch(a -> a.up() && !a.ipv4().isEmpty()); }

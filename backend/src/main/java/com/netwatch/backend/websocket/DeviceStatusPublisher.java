@@ -32,7 +32,7 @@ public class DeviceStatusPublisher {
                         pingResult.reachable(),
                         pingResult.latencyMs(),
                         packetLossPercent,
-                        LocalDateTime.now()
+                        LocalDateTime.now(), monitoringDevice.getCollectionMode()
                 );
 
         messagingTemplate.send(

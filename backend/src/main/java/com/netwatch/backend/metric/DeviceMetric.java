@@ -32,6 +32,12 @@ public class DeviceMetric {
     private LocalDateTime collectedAt;
 
     private String collectionError;
+    @Column(length=16000) private String observationDetails;
+    private Long collectionGapSeconds;
+    private Integer consecutiveFailures;
+    public String getObservationDetails(){return observationDetails;}
+    public Long getCollectionGapSeconds(){return collectionGapSeconds;}
+    public Integer getConsecutiveFailures(){return consecutiveFailures;}
     // 과거에 간격 저장한 행을 전체 시도 통계로 오인하지 않도록 신규 Ping 표본만 표시한다.
     private Boolean probeRecorded;
     public String getCollectionError() { return collectionError; }
@@ -50,6 +56,7 @@ public class DeviceMetric {
         this.cpuPercent = sample.cpuPercent(); this.memoryPercent = sample.memoryPercent();
         this.networkInMbps = sample.networkInMbps(); this.networkOutMbps = sample.networkOutMbps();
         this.dataSource = sample.dataSource(); this.collectedAt = sample.collectedAt();
+        this.observationDetails=sample.observationDetails();this.collectionGapSeconds=sample.collectionGapSeconds();this.consecutiveFailures=device.getConsecutiveFailures();
         this.collectionError = sample.collectionError(); this.probeRecorded = sample.dataSource() == CollectionMode.PING;
     }
     public Double getCpuPercent() { return cpuPercent; }

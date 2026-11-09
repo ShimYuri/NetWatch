@@ -23,6 +23,6 @@ public class MonitoringDiagnosticEvidence {
         boolean isolated=responding>0&&!missing.isEmpty();
         return new CheckResult(CheckType.MONITORING,"기존 실제 Ping 관제 표본",isolated?CheckStatus.FAIL:CheckStatus.SKIPPED,null,
                 isolated?"다른 장비는 응답하나 일부 장비가 연속 응답 실패 상태입니다.":"특정 장비만의 문제를 판단할 비교 근거가 부족하거나 관측되지 않았습니다.",null,
-                "최근 30초 이내 실제 Ping 표본 · 응답 "+responding+"대 · 연속 무응답 "+missing.size()+"대\n"+String.join("\n",missing.stream().limit(20).toList()),start,Instant.now());
+                "source=REAL/PING · 진단 시각 "+start+" · 최근 30초 이내 실제 Ping 표본 · 응답 "+responding+"대 · 연속 무응답 "+missing.size()+"대\n"+String.join("\n",missing.stream().limit(20).toList()),start,Instant.now());
     }
 }

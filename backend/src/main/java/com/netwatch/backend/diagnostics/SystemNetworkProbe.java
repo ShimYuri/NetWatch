@@ -14,6 +14,7 @@ public class SystemNetworkProbe implements NetworkProbe {
     // 명령문은 상수이며 사용자 입력·설정값을 삽입하지 않는다. 네트워크 설정을 읽기만 한다.
     static final String ROUTE_SCRIPT = """
         $ErrorActionPreference='Stop';
+        Get-NetAdapter -IncludeHidden | ForEach-Object { 'A|{0}|{1}|{2}|{3}' -f $_.InterfaceIndex,$_.InterfaceType,[int]$_.Virtual,[int]$_.HardwareInterface };
         $ifs=@{}; Get-NetIPInterface -AddressFamily IPv4 | Where-Object ConnectionState -eq Connected | ForEach-Object { $ifs[[int]$_.InterfaceIndex]=[long]$_.InterfaceMetric };
         Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore | Where-Object { $_.DestinationPrefix -eq '0.0.0.0/0' -and $ifs.ContainsKey([int]$_.InterfaceIndex) } | ForEach-Object { '{0}|{1}|{2}' -f $_.InterfaceIndex,$_.NextHop,([long]$_.RouteMetric+$ifs[[int]$_.InterfaceIndex]) }
         """;
@@ -44,6 +45,7 @@ public class SystemNetworkProbe implements NetworkProbe {
             if(!p.waitFor(timeoutMs,TimeUnit.MILLISECONDS)) return new Interfaces(adapters,null,"기본 경로 조회 시간 초과. VPN의 분할 경로는 별도 확인이 필요합니다.");
             String output=new String(p.getInputStream().readNBytes(32768),StandardCharsets.ISO_8859_1);
             if(p.exitValue()!=0) return new Interfaces(adapters,null,"기본 경로 조회 오류. 권한 또는 Windows 네트워크 서비스를 확인하세요.");
+            adapters=enrichAdapters(adapters,output);
             List<Route> routes=parseRoutes(output);
             Route best=routes.isEmpty()?null:routes.getFirst();
             String note="활성 IPv4 기본 경로의 RouteMetric+InterfaceMetric 최소값 기준입니다. VPN 분할 경로·대상별 세부 경로와 실제 출구가 다를 수 있습니다. IPv6 제외.";
@@ -55,6 +57,16 @@ public class SystemNetworkProbe implements NetworkProbe {
         } finally {
             if(p!=null){activeProcesses.remove(p);p.destroyForcibly(); try{p.getInputStream().close();p.getOutputStream().close();p.getErrorStream().close();}catch(java.io.IOException ignored){}}
         }
+    }
+    static List<Adapter> enrichAdapters(List<Adapter> adapters,String output){
+        Map<Integer,String> kinds=new HashMap<>();
+        for(String line:output.split("\\R")){
+            if(!line.matches("A\\|[0-9]{1,9}\\|[0-9]{1,9}\\|[01]\\|[01]"))continue;
+            String[] f=line.split("\\|");int type=Integer.parseInt(f[2]);
+            String kind=(type==131||type==23)?"VPN":f[3].equals("1")?"VIRTUAL":type==71?"WIFI":type==6&&f[4].equals("1")?"ETHERNET":"UNKNOWN";
+            kinds.put(Integer.parseInt(f[1]),kind);
+        }
+        return adapters.stream().map(a->new Adapter(a.index(),a.name(),a.up(),a.virtual(),a.ipv4(),kinds.getOrDefault(a.index(),a.kind()))).toList();
     }
     static List<Route> parseRoutes(String output) {
         List<Route> routes=new ArrayList<>();

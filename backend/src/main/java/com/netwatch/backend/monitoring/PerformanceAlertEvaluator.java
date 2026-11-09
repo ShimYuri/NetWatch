@@ -21,7 +21,7 @@ public class PerformanceAlertEvaluator {
         boolean down = status == DeviceStatus.OFFLINE;
         if (down || sample.reachable()) {
             events.reconcile(device, EventType.DEVICE_DOWN, down ? EventSeverity.CRITICAL : null,
-                    device.getName() + " ICMP 응답 없음. 방화벽·경로·전원 상태를 확인하세요. 장비 고장을 확정하지 않습니다.");
+                    device.getCollectionMode()==CollectionMode.LOCAL_INTERFACE?device.getName()+" 로컬 인터페이스 연결 또는 IPv4 없음. 케이블·어댑터·IP 설정을 확인하세요.":device.getName() + " ICMP 응답 없음. 방화벽·경로·전원 상태를 확인하세요. 장비 고장을 확정하지 않습니다.");
         }
         // 연결 실패 시 성능값을 0으로 간주하지 않는다. 기존 성능 Alert는 복구 응답에서 판단한다.
         if (!sample.reachable() || down) return status;

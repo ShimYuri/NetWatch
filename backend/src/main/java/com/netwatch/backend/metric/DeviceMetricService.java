@@ -24,7 +24,7 @@ public class DeviceMetricService {
     public void recordMetric(Device device, MonitoringSample sample) {
         // DB 기준으로 저장 간격을 판단하여 재시작/롤백 후에도 일관성을 유지한다.
         var recent = repository.findFirstByDevice_IdOrderByCollectedAtDesc(device.getId());
-        if (sample.dataSource() == CollectionMode.PING || recent.isEmpty() || Duration.between(recent.get().getCollectedAt(), sample.collectedAt()).getSeconds() >= saveInterval) {
+        if (sample.dataSource() != CollectionMode.SIMULATION || recent.isEmpty() || Duration.between(recent.get().getCollectedAt(), sample.collectedAt()).getSeconds() >= saveInterval) {
             repository.save(new DeviceMetric(device, sample));
         }
     }

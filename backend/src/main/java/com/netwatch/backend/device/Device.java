@@ -54,6 +54,17 @@ public class Device {
 
     private LocalDateTime lastRespondedAt;
     private LocalDateTime monitoringStartedAt;
+    @Column(unique=true,length=40) private String localBinding;
+    private LocalDateTime lastObservedAt;
+    @Column(nullable=false) @org.hibernate.annotations.ColumnDefault("0") private int consecutiveFailures;
+    public String getLocalBinding(){return localBinding;}
+    public LocalDateTime getLastObservedAt(){return lastObservedAt;}
+    public int getConsecutiveFailures(){return consecutiveFailures;}
+    public void bindLocal(String key){localBinding=key;}
+    public void resetProbeStreak(){consecutiveFailures=0;}
+    public void recordObservation(boolean reachable,boolean valid,LocalDateTime time){lastObservedAt=time;consecutiveFailures=valid&&!reachable?consecutiveFailures+1:0;}
+    public void moveLocalAddress(String ip){configure(name,type,ip,hostname,snmpEnabled,collectionMode,simulationScenario);}
+
     public LocalDateTime getMonitoringStartedAt() { return monitoringStartedAt; }
 
     protected Device() {
@@ -100,6 +111,7 @@ public class Device {
             status = DeviceStatus.UNKNOWN;
             lastRespondedAt = null;
             monitoringStartedAt = LocalDateTime.now();
+            consecutiveFailures=0;lastObservedAt=null;
         }
         this.name = name;
         this.type = type;

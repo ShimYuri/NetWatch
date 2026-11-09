@@ -21,7 +21,8 @@ public record DeviceResponse(
         CollectionMode collectionMode,
         SimulationScenario simulationScenario,
         LocalDateTime lastRespondedAt,
-        LocalDateTime monitoringStartedAt
+        LocalDateTime monitoringStartedAt,
+        String localBinding, String dataSource, LocalDateTime lastObservedAt, int consecutiveFailures
 ) {
 
     public static DeviceResponse from(Device device) {
@@ -38,7 +39,7 @@ public record DeviceResponse(
                 device.getCollectionMode(),
                 device.getSimulationScenario(),
                 device.getLastRespondedAt(),
-                device.getMonitoringStartedAt()
+                device.getMonitoringStartedAt(), device.getLocalBinding(), device.getCollectionMode()==CollectionMode.SIMULATION?"SIMULATION":"REAL", device.getLastObservedAt(), device.getConsecutiveFailures()
         );
     }
 }

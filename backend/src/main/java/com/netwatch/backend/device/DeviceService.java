@@ -44,6 +44,7 @@ public class DeviceService {
 
     @Transactional
     public DeviceResponse create(DeviceRequest request) {
+        if(request.collectionMode()==CollectionMode.LOCAL_INTERFACE)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"로컬 PC는 네트워크 정보에서 등록하세요.");
         checkDuplicate(request.ipAddress(), null);
         Device device = new Device(request.name().trim(), request.type(), request.ipAddress(),
                 request.hostname(), request.snmpEnabled());
@@ -56,6 +57,8 @@ public class DeviceService {
     @Transactional
     public DeviceResponse update(Long id, DeviceRequest request) {
         Device device = lockDevice(id);
+        if(device.getLocalBinding()!=null && (!device.getIpAddress().equals(request.ipAddress())||device.getCollectionMode()!=request.collectionMode()||device.getType()!=request.type()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"로컬 관제의 IP·종류·수집 방식은 네트워크 정보에서 확인하세요.");
         checkDuplicate(request.ipAddress(), id);
         boolean collectionChanged = !device.getIpAddress().equals(request.ipAddress())
                 || device.getCollectionMode() != request.collectionMode()
@@ -82,6 +85,7 @@ public class DeviceService {
         notifyInventory(id, "DELETED");
     }
     private void configure(Device device, DeviceRequest r) {
+        if(r.collectionMode()==CollectionMode.LOCAL_INTERFACE && !"LOCAL_HOST".equals(device.getLocalBinding()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"원격 장비에 로컬 수집 모드를 지정할 수 없습니다.");
         if(r.collectionMode()==CollectionMode.SIMULATION&&!policy.developmentFixtures()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"운영 환경에서는 시뮬레이션 장비를 등록할 수 없습니다.");
         device.configure(r.name().trim(), r.type(), r.ipAddress(),
                 r.hostname() == null || r.hostname().isBlank() ? null : r.hostname().trim(),

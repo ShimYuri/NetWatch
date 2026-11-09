@@ -50,7 +50,7 @@ public class DeviceStatusEvaluator {
         DeviceMonitoringState monitoringState =
                 monitoringStates.computeIfAbsent(
                         monitoringDevice.getId(),
-                        deviceId -> new DeviceMonitoringState()
+                        deviceId -> {var state=new DeviceMonitoringState();for(int n=0;n<Math.min(monitoringDevice.getConsecutiveFailures(),1000);n++)state.increaseConsecutiveFailureCount();return state;}
                 );
 
         DeviceStatus currentStatus =
