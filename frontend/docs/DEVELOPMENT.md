@@ -1,5 +1,7 @@
 # NetWatch 개발 기록 · 2026-11-07
 
+2026-11-09 샘플 비활성화·실제 공유기/PC 관제·DHCP·최종 64개 Backend/30개 Frontend 테스트 결과는 [실제 로컬 관제 전환 기록](LIVE_LOCAL_NETWORK.md)에 정리했습니다. 아래는 이전 단계의 기록입니다.
+
 2026-11-09 Network Diagnostics의 구현·사용 방법·52개 백엔드/25개 프론트엔드 테스트·실제 Windows 진단 검증은 [진단 개발 기록](NETWORK_DIAGNOSTICS.md)에 정리했습니다.
 
 2026-11-09 실제 수집 안정화·품질 통계·다크 UI·PostgreSQL 재시작 검증 결과는 [최신 개발 기록](REAL_MONITORING_DARK.md)에 별도로 정리했습니다. 아래 수치와 우선순위는 당시 기록입니다.

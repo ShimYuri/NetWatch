@@ -1,5 +1,7 @@
 # Network Diagnostics 구현 및 검증 · 2026-11-09
 
+이후 실제 운영 전환에서 샘플 관제 제외·로컬 인터페이스 수집을 추가했습니다. 현재 상태와 64개 Backend/30개 Frontend 검증 결과는 [실제 로컬 관제 전환 기록](LIVE_LOCAL_NETWORK.md)을 참고하세요. 아래는 Diagnostics 기능을 도입한 당시의 기록입니다.
+
 ## 구현 범위
 
 NetWatch Spring Boot가 실행되는 **Windows PC의 IPv4 연결**을 수동으로 검사합니다. 브라우저가 열린 다른 PC나 등록 장비 내부의 IP·DNS·라우팅 설정을 읽는 기능이 아닙니다. 기존 주기적 Monitoring과 별도로 실행하며 자동 장애 진단이나 대역 스캔을 하지 않습니다.
