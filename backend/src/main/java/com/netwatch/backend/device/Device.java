@@ -143,6 +143,8 @@ public class Device {
         return hostname;
     }
 
+    public void setSnmpEnabled(boolean enabled) { this.snmpEnabled = enabled; }
+
     public boolean isSnmpEnabled() {
         return snmpEnabled;
     }
