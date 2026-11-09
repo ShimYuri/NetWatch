@@ -1,5 +1,7 @@
 # NetWatch 개발 기록 · 2026-11-07
 
+2026-11-09 실제 수집 안정화·품질 통계·다크 UI·PostgreSQL 재시작 검증 결과는 [최신 개발 기록](REAL_MONITORING_DARK.md)에 별도로 정리했습니다. 아래 수치와 우선순위는 당시 기록입니다.
+
 ## 기준 상태
 
 - Git 루트: D:\NetWatch.

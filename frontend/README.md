@@ -2,6 +2,8 @@
 
 Windows에서 실행하는 Local-first 네트워크 관제 서비스입니다. 기존 React · TypeScript · Spring Boot · PostgreSQL · STOMP 구조를 유지합니다. 외부 서비스에 배포하지 않습니다.
 
+현재 기본 화면은 다크 관제 UI입니다. 실제 장비 수집 안정화·측정 통계·데이터 신선도·검증 결과와 로컬 장비 테스트 절차는 [실제 관제 고도화 기록](docs/REAL_MONITORING_DARK.md)에 정리했습니다.
+
 ## 토폴로지 중심 관제
 
 Dashboard에 React Flow 기반 토폴로지와 선택 장비 진단 패널을 추가했습니다. 노드 선택이 기존 성능 차트와 연동되며 WebSocket으로 장비 상태가 갱신됩니다. 배치 이동, 확대·축소, 수동 연결 편집과 브라우저 저장을 지원합니다.
@@ -60,13 +62,13 @@ npm.cmd run dev
 
 빈 DB에서는 기존 초기화 코드가 장비 4개를 등록합니다. 실제 네트워크에 맞게 장비 정보를 수정하세요. 초기 등록을 끄려면 netwatch.seed.enabled=false를 사용합니다.
 
-기동 시 JPA 스키마 업데이트에 앞서 기존 monitoring_events의 이벤트 종류 CHECK 제약조건을 확장합니다. 이 호환 SQL은 행과 테이블을 삭제하지 않습니다. 새 컬럼의 기본값은 별도 ColumnDefault 매핑으로 선언하여 PostgreSQL에서 반복 기동할 수 있습니다.
+기동 시 JPA 스키마 업데이트에 앞서 장비 상태·이벤트 종류 CHECK 제약조건을 확장합니다. 수집 코드와 같은 devices → monitoring_events 순서로 잠그며 5초 잠금 대기 제한을 둡니다. 기존 행과 테이블은 삭제하지 않습니다. 새 측정 메타데이터 컬럼은 추가하며, 기존 이력은 보존합니다. 여러 버전의 서버를 상시 병행 운영하는 방식은 지원 범위가 아닙니다.
 
 ## 화면과 사용법
 
-- **Dashboard**: 장비 상태 요약, 장비 현황, 선택 장비 성능 그래프, 최근 이벤트.
-- **Devices**: 장비 등록·수정·삭제, 이름/IP 검색, 종류·상태 필터.
-- **Device Detail**: 기본 정보, 마지막 응답, CPU/메모리/트래픽/Ping 그래프, Alert와 상태 변경 이력.
+- **Dashboard**: 전체 상태·실제 장비 확인 목록·토폴로지·선택 장비 품질 그래프·최근 이벤트.
+- **Devices**: 장비 등록·수정·삭제, 이름/IP 검색, 종류·상태 필터, 상태·이름·IP·최근 응답 정렬.
+- **Device Detail**: 기본 정보·마지막 응답, 실제 Ping 품질 통계·지연/손실 그래프, Alert와 상태 변경 이력. 기존 시연 장비의 가상 성능 그래프는 별도 표시.
 - **Alerts**: 심각도·상태·장비 필터, 장애 발생과 복구 이력.
 
 장비를 등록할 때 IPv4를 검증하며 중복 IP는 409 응답으로 거부합니다. 삭제는 장비의 관측을 중단하는 논리 삭제입니다. 지표와 이벤트를 보존하고 기존 IP의 재등록을 막습니다. 복원 UI는 제공하지 않습니다.
@@ -76,14 +78,17 @@ npm.cmd run dev
 ## 데이터와 실시간 처리
 
 - 수집: 각 장비를 순차 관측한 뒤 기본 2초 대기. 전체 수집 시간만큼 실제 간격이 늘어납니다.
-- 저장: 장비별 기본 최소 10초 간격. WebSocket에는 매 수집 결과를 전송합니다.
+- 저장: 실제 Ping은 매 시도와 수집 오류를 기록합니다. 기존 시연 모드만 기본 최소 10초 간격입니다. WebSocket에는 매 수집 결과를 전송합니다.
 - 지표 이력: 장비별 최근 60개. 메모리에서도 장비별 최대 60개 유지.
 - 이벤트: REST에서 최근 최대 100개 조회, 프론트 공용 캐시 최대 200개 유지. 무제한 이력 탐색과 페이지 이동은 지원하지 않습니다.
 - /topic/devices: 상태 변경. /topic/metrics: 수집 결과. /topic/events: Alert·복구·상태 이력. /topic/inventory: 장비 CRUD 변경.
 - WebSocket 재연결 간격 3초, 연결 시도 제한 7초. 재연결하면 REST를 다시 조회합니다.
 - DB 커밋 후 WebSocket을 발행합니다. JSON 형식과 수치 범위가 잘못된 실시간 메시지는 제외합니다.
 - 같은 장비·같은 종류의 진행 중 Alert는 재생성하지 않습니다. 심각도 변경은 기존 이벤트를 갱신하고, 복구 시 종료 시각과 지속시간을 기록합니다.
-- 기존 ONLINE은 화면의 NORMAL(정상), OFFLINE은 DOWN(연결 끊김)에 해당합니다. DB 열거형은 기존 값과 호환됩니다.
+- ONLINE은 응답 정상, OFFLINE은 연속 ICMP 무응답이며 장비 고장을 확정하지 않습니다. COLLECTION_ERROR는 수집기 자체 오류로 별도 표시합니다. 일시적 무응답도 확인 목록에 나타납니다.
+- 소켓 연결과 장비별 데이터 신선도를 별도로 표시합니다. 표본이 30초 이상 갱신되지 않으면 중단으로 표시하며, 소켓 마지막 데이터 수신·REST 동기화·장비 마지막 측정 시각을 구분합니다.
+- IP·수집 모드·시나리오 변경 시 새 관측 세션을 시작합니다. 기존 이력 행은 보존하고 현재 그래프·통계에서는 이전 세션을 제외합니다.
+- Windows time<1ms 응답은 정수 ms 저장값 0으로 표현하며 화면은 `1 ms 미만`으로 안내합니다. 그래프의 0ms도 같은 의미입니다.
 
 ## 임계치 설정
 
@@ -109,7 +114,9 @@ netwatch:
     packet-loss-critical: 5
 ```
 
-패킷 손실은 최근 최대 100회 Ping을 사용하고, 성능 판정은 최소 10회 표본 이후 적용합니다. 적은 표본에서는 계산 단위가 더 큽니다. 연결 실패 3회 연속이면 DOWN으로 판정하며 성공 2회 연속이면 복구합니다. CPU/메모리 Alert는 해당 값이 있는 시뮬레이션에만 적용합니다.
+실시간 패킷 손실은 최근 최대 100회 실제 Ping 결과를 사용하고, 성능 판정은 최소 10회 표본 이후 적용합니다. 적은 표본에서는 계산 단위가 더 큽니다. 무응답 3회 연속이면 OFFLINE, 성공 2회 연속이면 복구합니다. 수집기 오류는 ICMP 실패에 포함하지 않습니다. CPU/메모리 Alert는 기존 시연 장비에만 적용합니다.
+
+상세 화면의 기간별 품질은 최근 5·15·60분의 신규 실제 Ping 표본을 집계합니다. 성공률은 시간 기준 가동률이 아닌 `성공 / 유효 ICMP 시도`입니다. 수집 오류는 별도 건수이며 성공률·손실률의 분모에서 제외합니다. 측정하지 않은 값은 null/—입니다. 과거 간격 저장 행은 전체 시도 통계에 섞지 않으므로 업그레이드 직후에는 새 표본이 쌓일 때까지 데이터가 없을 수 있습니다.
 
 ## 테스트와 빌드
 
@@ -160,6 +167,7 @@ npm.cmd run test:browser
 | GET / POST | /api/devices | 목록 / 등록 |
 | GET / PUT / DELETE | /api/devices/{id} | 조회 / 수정 / 논리 삭제 |
 | GET | /api/devices/{id}/metrics | 최근 60개 지표 |
+| GET | /api/devices/{id}/quality?minutes=15 | 실제 Ping 기간별 품질. 1~1440분, 기본 15분 |
 | GET | /api/metrics/latest | 활성 장비의 최근 저장 지표 |
 | GET | /api/events | 최근 이벤트 |
 | GET | /api/devices/{id}/events | 장비별 최근 이벤트 |
@@ -182,9 +190,9 @@ npm.cmd run test:browser
 
 ## 검증된 화면
 
-[데스크톱 대시보드](docs/screenshots/dashboard-desktop.png) · [모바일 대시보드](docs/screenshots/dashboard-mobile.png) · [장비 상세](docs/screenshots/device-detail-desktop.png)
+[다크 대시보드](docs/screenshots/dark-dashboard.png) · [모바일](docs/screenshots/dark-mobile.png) · [실제 Ping 상세](docs/screenshots/dark-ping-detail.png) · [장비 목록](docs/screenshots/dark-devices.png) · [Alerts](docs/screenshots/dark-alerts.png)
 
-최종 검증: 프론트엔드 테스트 6개, 백엔드 테스트 19개, Chrome 브라우저 검증 9개 항목 통과. 프론트엔드 빌드와 린트 통과. 실제 PostgreSQL에서 재기동·조회 API·신규 이벤트 종류의 롤백 저장을 확인했습니다. 자세한 변경과 검증 범위는 [개발 기록](docs/DEVELOPMENT.md)을 참고하세요.
+2026-11-09 최종 검증: 프론트엔드 테스트 20개, 백엔드 테스트 31개, Chrome H2 회귀 14개 흐름과 PostgreSQL 읽기 전용 복원 검증 2개 흐름 통과. 빌드·린트 통과, JavaScript 예외 0건. 실제 Ping은 loopback에서 검증했고 공유기/LAN의 실제 장애·복구는 Mock 검증과 구분합니다. 최신 범위는 [실제 관제 기록](docs/REAL_MONITORING_DARK.md), 이전 구현 이력은 [개발 기록](docs/DEVELOPMENT.md)을 참고하세요.
 
 ## Git 작업 규칙
 
