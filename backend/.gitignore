@@ -35,3 +35,7 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# 실제 SNMP 로컬 설정은 Git에 포함하지 않는다.
+/snmp-local.yaml
+/snmp-local.yml

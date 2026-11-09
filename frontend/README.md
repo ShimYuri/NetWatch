@@ -10,6 +10,17 @@ Network Diagnostics를 추가했습니다. 사용 방법·검사 범위·설정�
 
 Network Discovery에서 현재 Windows 개인 LAN의 이웃 캐시를 조회하고, 선택한 후보만 관제 장비로 등록할 수 있습니다. 범위 승인 후 실행하는 제한적 ICMP 탐색도 제공합니다. [탐색 기능·범위 보호·검증 기록](docs/NETWORK_DISCOVERY.md)을 참고하세요.
 
+Windows 실행 PC의 실제 인터페이스 트래픽과 승인된 SNMP 장비의 상세 관제를 추가했습니다. [실측 트래픽·SNMP 사용법과 검증 기록](docs/TRAFFIC_SNMP.md)에 설정, 지원 범위, 보안, 테스트 결과를 정리했습니다.
+
+## 실시간 트래픽과 SNMP
+
+- 실제 로컬 관제로 등록한 실행 PC의 OS 누적 카운터를 읽어 RX/TX 속도를 계산합니다. 기본 대기 간격은 10초이며 OS 조회 시간이 더해집니다. 실제 측정 시각 차이를 사용합니다.
+- Dashboard와 장비 상세에서 장비·인터페이스·기간을 선택하여 수신/송신 속도와 누적량, 오류·폐기 카운터, 실시간 그래프를 확인합니다. 토폴로지의 선택 장비 패널에도 수집한 값만 표시합니다.
+- 첫 표본·카운터 초기화·연결 중단·수집 공백은 0 Mbps로 채우지 않습니다. 로컬 PC 데이터는 공유기 전체 WAN 데이터가 아닙니다.
+- SNMPv3 SHA-256/AES-128 authPriv를 지원합니다. 서버 프로필을 설정하고 장비 상세에서 명시적으로 승인해야 연결 테스트·주기 수집을 시작합니다. 자격 증명은 서버 로컬 환경에만 두며 API나 WebSocket에 포함하지 않습니다.
+- GAPD-7300의 SNMP 지원은 확인되지 않았습니다. 기존 Ping을 유지하며 실제 공유기로 SNMP 요청을 보내지 않았습니다. 제조사 CPU·메모리 MIB는 수집 미지원입니다.
+- 비밀값 없는 [SNMP 설정 예제](../backend/snmp.example.yaml)를 제공합니다. 예제는 자동으로 읽히지 않으며 실제 `snmp-local.yaml`은 Git에서 제외합니다.
+
 ## 네트워크 장비 탐색
 
 - 사이드바 **네트워크 탐색**에서 동적으로 확인한 인터페이스·게이트웨이·사설망 범위를 확인합니다. 화면에 진입했다고 탐색이 실행되지는 않습니다.
@@ -221,6 +232,12 @@ npm.cmd run test:browser
 | GET | /api/discovery/sessions | 최근 탐색 30건. before 커서 지원 |
 | GET | /api/discovery/sessions/{id} | 진행률·전체 관측·종료 상태 |
 | POST | /api/discovery/sessions/{id}/cancel | 탐색 취소, 완료된 관측 보존 |
+| GET | /api/traffic/latest | 활성 장비의 인터페이스별 최근 실측 트래픽 |
+| GET | /api/devices/{id}/traffic?minutes=15 | 기간별 트래픽 이력, 최대 2000건 |
+| GET | /api/devices/{id}/snmp | 프로필 준비·승인·SNMP 수집 상태, 비밀값 제외 |
+| POST | /api/devices/{id}/snmp/enable | 현재 장비·범위 승인 후 연결 테스트·주기 수집 시작 |
+| POST | /api/devices/{id}/snmp/test | 승인된 SNMP 연결 재검사 |
+| DELETE | /api/devices/{id}/snmp | SNMP 수집 승인 해제, 이력 보존 |
 
 에러는 timestamp, status, message, fieldErrors 구조로 응답합니다. 입력 오류 400, 미존재 장비 404, 중복 IP 409를 구분합니다.
 
@@ -244,6 +261,8 @@ npm.cmd run test:browser
 2026-11-09 실제 관제 전환 검증: 프론트엔드 테스트 **30개**, 백엔드 테스트 **64개**, 기존 Chrome H2 **14개**·Diagnostics Mock **6개**·실제 관제 **5개**·데이터 신선도/서버 재연결 **2개** 흐름 통과. 빌드·린트·운영 JAR 검증 통과, JavaScript 예외 0건. 실제 공유기 Ping, PC 인터페이스·경로, PostgreSQL 저장, 서버 재시작 후 ID·이력 보존, 정리 후 Diagnostics를 확인했습니다. 실제 장애·DHCP 변경은 강제하지 않고 Mock으로 검증했습니다. 최신 내용은 [실제 로컬 관제 전환 기록](docs/LIVE_LOCAL_NETWORK.md)을 참고하세요.
 
 Network Discovery 검증: 백엔드 **94개**·bootJar, 프론트엔드 **38개**·빌드·ESLint, Chrome Mock **5개**·실제 이력 GET **2개** 흐름 통과. 실제 Windows 인터페이스·이웃 캐시 조회, PostgreSQL 저장, 검증 서버 재시작 후 관측 보존을 확인했으며 기존 Device를 등록·삭제하지 않았습니다. 실제 능동 LAN 탐색과 네트워크 장애 유발은 수행하지 않았습니다. 테스트·커밋·제한 사항은 [탐색 개발 기록](docs/NETWORK_DISCOVERY.md)에 정리했습니다.
+
+실측 트래픽·SNMP 검증: staged Backend **123개** JUnit 테스트(단일 JVM), Frontend **47개**, bootJar·프론트엔드 빌드·ESLint 통과. Chrome Mock **4개**·실환경 조회 **3개**, 실제 OS 카운터와 저장 속도의 일치, PostgreSQL 이력 보존·재시작 기준점을 확인했습니다. SNMPv3는 loopback 테스트 Agent로 검증했으며 실제 공유기에 SNMP 요청을 보내지 않았습니다. Gradle 동시 테스트 JVM의 Windows 메모리 부족과 우회 검증 경로는 [개발 기록](docs/TRAFFIC_SNMP.md)에 구분했습니다.
 
 ## Git 작업 규칙
 

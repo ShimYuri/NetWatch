@@ -1,0 +1,16 @@
+# 예시만 제공한다. 기본 실행에서는 읽지 않으며 실제 자격 증명을 작성하지 않는다.
+# 복사한 snmp-local.yaml을 외부 설정으로 로드하고, 백엔드 프로세스 환경 변수로 값을 제공한다.
+netwatch:
+  snmp:
+    profiles:
+      owned-device:
+        device-id: ${NETWATCH_SNMP_DEVICE_ID}
+        expected-ip: ${NETWATCH_SNMP_EXPECTED_IP}
+        version: V3
+        security-name: ${NETWATCH_SNMP_SECURITY_NAME}
+        auth-password: ${NETWATCH_SNMP_AUTH_PASSWORD}
+        priv-password: ${NETWATCH_SNMP_PRIV_PASSWORD}
+        port: 161
+        timeout-ms: 1000
+        retries: 0
+        max-interfaces: 16
