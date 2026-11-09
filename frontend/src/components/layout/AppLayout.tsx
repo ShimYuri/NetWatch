@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMonitoring } from '../../context/MonitoringContext'
 import { Icon } from '../ui/Icon'
 import { LoadingState } from '../ui/PageState'
+import { formatDate } from '../../utils/format'
 
 const links = [
   { to: '/', label: '대시보드', sub: 'Overview', icon: 'grid' as const },
@@ -10,7 +11,7 @@ const links = [
   { to: '/alerts', label: '알림 · 이벤트', sub: 'Alerts', icon: 'bell' as const },
 ]
 export function AppLayout() {
-  const { connectionStatus, error, refresh, invalidMessages } = useMonitoring()
+  const { connectionStatus, error, refresh, invalidMessages, lastMessageAt, lastSyncAt } = useMonitoring()
   const location = useLocation()
   const title = location.pathname === '/' ? '대시보드' : location.pathname === '/alerts' ? '알림 · 이벤트' : '장비 관리'
   const connected = connectionStatus === 'CONNECTED'
@@ -28,6 +29,7 @@ export function AppLayout() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb">워크스페이스 <span>/</span> <strong>{title}</strong></div><div className="topbar-actions"><span className={`connection ${connected ? 'connected' : ''}`} role="status"><span className="status-dot" />{connectionLabel}</span><button className="icon-button" aria-label="데이터 새로고침" title="데이터 새로고침" onClick={() => void refresh()}><Icon name="refresh" size={17} /></button></div></header>
       <main id="main-content" className="page-content">
+        <div className="stream-timestamps"><span>소켓 데이터 수신 {lastMessageAt ? formatDate(new Date(lastMessageAt).toISOString()) : '수신 대기'}</span><span>REST 동기화 {lastSyncAt ? formatDate(new Date(lastSyncAt).toISOString()) : '대기 중'}</span><span>장비별 30초 미갱신 시 중단 표시</span></div>
         {!connected && <div className="notice warning" role="status">서버 연결을 확인하고 있습니다. 표시된 값은 마지막 수신 데이터이며, 연결되면 자동으로 동기화합니다.</div>}
         {error && <div className="notice danger" role="alert">{error} <button onClick={() => void refresh()}>다시 시도</button></div>}
         {invalidMessages > 0 && <div className="notice warning">형식이 올바르지 않은 실시간 메시지 {invalidMessages}개를 제외했습니다.</div>}

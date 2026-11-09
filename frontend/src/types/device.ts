@@ -16,6 +16,7 @@ export interface Device {
   collectionMode: CollectionMode
   simulationScenario: SimulationScenario
   lastRespondedAt: string | null
+  monitoringStartedAt?: string | null
 }
 
 export type DeviceRequest = Pick<Device, 'name' | 'type' | 'ipAddress' | 'hostname' | 'snmpEnabled' | 'collectionMode' | 'simulationScenario'>

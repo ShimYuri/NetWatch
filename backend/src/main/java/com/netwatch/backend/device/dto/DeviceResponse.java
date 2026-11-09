@@ -20,7 +20,8 @@ public record DeviceResponse(
         LocalDateTime updatedAt,
         CollectionMode collectionMode,
         SimulationScenario simulationScenario,
-        LocalDateTime lastRespondedAt
+        LocalDateTime lastRespondedAt,
+        LocalDateTime monitoringStartedAt
 ) {
 
     public static DeviceResponse from(Device device) {
@@ -36,7 +37,8 @@ public record DeviceResponse(
                 device.getUpdatedAt(),
                 device.getCollectionMode(),
                 device.getSimulationScenario(),
-                device.getLastRespondedAt()
+                device.getLastRespondedAt(),
+                device.getMonitoringStartedAt()
         );
     }
 }

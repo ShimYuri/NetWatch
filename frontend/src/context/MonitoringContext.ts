@@ -11,6 +11,9 @@ export interface MonitoringState {
   connectionStatus: SocketConnectionStatus
   connectionVersion: number
   invalidMessages: number
+  now: number
+  lastMessageAt: number | null
+  lastSyncAt: number | null
   refresh: () => Promise<void>
   mergeHistory: (id: number, metrics: DeviceMetricMessage[]) => void
 }

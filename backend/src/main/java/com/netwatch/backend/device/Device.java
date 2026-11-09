@@ -53,6 +53,8 @@ public class Device {
     private boolean deleted = false;
 
     private LocalDateTime lastRespondedAt;
+    private LocalDateTime monitoringStartedAt;
+    public LocalDateTime getMonitoringStartedAt() { return monitoringStartedAt; }
 
     protected Device() {
     }
@@ -76,6 +78,7 @@ public class Device {
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
+        monitoringStartedAt = now;
         updatedAt = now;
     }
 
@@ -96,6 +99,7 @@ public class Device {
                 || this.simulationScenario != scenario) {
             status = DeviceStatus.UNKNOWN;
             lastRespondedAt = null;
+            monitoringStartedAt = LocalDateTime.now();
         }
         this.name = name;
         this.type = type;

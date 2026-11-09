@@ -10,6 +10,7 @@ interface MonitoringSocketHandlers {
   onInventoryMessage?: (message: InventoryMessage) => void
   onConnected?: () => void
   onInvalidMessage?: () => void
+  onMessage?: () => void
 }
 
 export const useMonitoringSocket = (handlers: MonitoringSocketHandlers) => {
@@ -29,7 +30,7 @@ export const useMonitoringSocket = (handlers: MonitoringSocketHandlers) => {
         if (disposed) return
         try {
           const value: unknown = JSON.parse(message.body)
-          if (validate(value)) handle(value)
+          if (validate(value)) { handlersRef.current.onMessage?.(); handle(value) }
           else handlersRef.current.onInvalidMessage?.()
         } catch { handlersRef.current.onInvalidMessage?.() }
       })

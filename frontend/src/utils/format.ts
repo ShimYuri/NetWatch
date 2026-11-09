@@ -10,3 +10,6 @@ export function formatDate(value: string | null | undefined) {
 export function formatNumber(value: number | null | undefined, unit = '') {
   return value == null ? '—' : `${value.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}${unit}`
 }
+export function formatLatency(value: number | null | undefined) {
+  return value === 0 ? '1 ms 미만' : formatNumber(value, ' ms')
+}

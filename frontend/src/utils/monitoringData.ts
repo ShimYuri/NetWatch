@@ -40,7 +40,7 @@ export function isInventory(v: unknown): v is InventoryMessage {
   return record(v) && id(v.deviceId) && ['CREATED', 'UPDATED', 'DELETED'].includes(String(v.action))
 }
 export function mergeMetrics(...lists: DeviceMetricMessage[][]): DeviceMetricMessage[] {
-  const byTime = new Map<string, DeviceMetricMessage>()
-  lists.flat().filter(isMetric).forEach(m => byTime.set(m.collectedAt, m))
+  const byTime = new Map<number, DeviceMetricMessage>()
+  lists.flat().filter(isMetric).forEach(m => byTime.set(Date.parse(m.collectedAt), m))
   return [...byTime.values()].sort((a, b) => Date.parse(a.collectedAt) - Date.parse(b.collectedAt)).slice(-60)
 }

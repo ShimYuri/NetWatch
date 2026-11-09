@@ -9,6 +9,7 @@ import { formatNumber, statusLabel, typeLabel } from '../../utils/format'
 import { SourceBadge } from '../ui/StatusBadge'
 import { Icon } from '../ui/Icon'
 import { EmptyState } from '../ui/PageState'
+import { DataFreshness } from '../monitoring/DataFreshness'
 import '@xyflow/react/dist/style.css'
 import './topology.css'
 
@@ -21,6 +22,7 @@ const TopologyDevice = memo(function TopologyDevice({ data, selected }: NodeProp
       <span className="topology-node-top"><Icon name={device.type === 'SERVER' ? 'server' : 'network'} size={20} /><span>{typeLabel[device.type]}</span><i className="status-dot" />{statusLabel[device.status]}</span>
       <strong title={device.name}>{device.name}</strong><span className="mono">{device.ipAddress}</span>
       <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric?.collectionError ? '수집 오류' : metric ? metric.reachable ? formatNumber(metric.latencyMs, ' ms') : '응답 없음' : '수집 대기'}</span></span>
+      <DataFreshness metric={metric} />
     </button>
     <span className="topology-drag-grip" aria-hidden="true">⠿</span>
     <Handle type="source" position={Position.Right} aria-label="연결 시작점" />
@@ -88,7 +90,7 @@ export function NetworkTopology({ devices, histories, selectedId, onSelect, conn
         ariaLabelConfig={{ 'controls.zoomIn.ariaLabel': '토폴로지 확대', 'controls.zoomOut.ariaLabel': '토폴로지 축소', 'controls.fitView.ariaLabel': '전체 장비 보기' }}
       ><Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#42514b" /><Controls showInteractive={false} /></ReactFlow>}
     </div>
-    <div className="topology-footnote"><div className="topology-legend" aria-label="토폴로지 상태 범례">{(['ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'UNKNOWN'] as const).map(status => <span className={`tone-${status.toLowerCase()}`} key={status}><i className="status-dot" />{statusLabel[status]}</span>)}</div><p>점선은 사용자 구성 관계입니다. 실제 케이블·링크 상태를 측정하지 않습니다.</p><p className="topology-help">장비 클릭: 진단 · ⠿ 드래그: 배치 · 빈 공간 드래그: 이동</p></div>
+    <div className="topology-footnote"><div className="topology-legend" aria-label="토폴로지 상태 범례">{(['ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'COLLECTION_ERROR', 'UNKNOWN'] as const).map(status => <span className={`tone-${status.toLowerCase()}`} key={status}><i className="status-dot" />{statusLabel[status]}</span>)}</div><p>점선은 사용자 구성 관계입니다. 실제 케이블·링크 상태를측정하지 않습니다.</p><p className="topology-help">장비 클릭: 진단 · ⠿ 드래그: 배치 · 빈 공간 드래그: 이동</p></div>
     {editing && <div className="topology-editor"><form onSubmit={event => { event.preventDefault(); connect({ source, target, sourceHandle: null, targetHandle: null }) }}>
       <label>시작 장비<select aria-label="연결 시작 장비" value={source} onChange={event => setSource(event.target.value)} required><option value="">장비 선택</option>{devices.map(device => <option key={device.id} value={deviceKey(device)}>{device.name}</option>)}</select></label>
       <span aria-hidden="true">↔</span><label>도착 장비<select aria-label="연결 도착 장비" value={target} onChange={event => setTarget(event.target.value)} required><option value="">장비 선택</option>{devices.map(device => <option key={device.id} value={deviceKey(device)}>{device.name}</option>)}</select></label><button className="button primary" type="submit">연결 추가</button>

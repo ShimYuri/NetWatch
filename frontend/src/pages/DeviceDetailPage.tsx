@@ -14,6 +14,9 @@ import { StatusBadge, SourceBadge } from '../components/ui/StatusBadge'
 import { ErrorState, LoadingState } from '../components/ui/PageState'
 import { formatDate, formatNumber, typeLabel } from '../utils/format'
 import { mergeMonitoringEvents } from '../utils/monitoringEventUtils'
+import { NetworkQualityPanel } from '../components/monitoring/NetworkQualityPanel'
+import { DataFreshness } from '../components/monitoring/DataFreshness'
+import { belongsToDevice } from '../utils/measurement'
 
 function DeviceDetail({ id }: { id: number }) {
   const { devices, histories, events, connectionVersion, mergeHistory, refresh } = useMonitoring()
@@ -45,7 +48,7 @@ function DeviceDetail({ id }: { id: number }) {
   const deviceEvents = useMemo(() => mergeMonitoringEvents(historyEvents, events.filter(e => e.deviceId === id)), [events, historyEvents, id])
   if (loading) return <LoadingState />
   if (error || !device) return <><Link className="back-link" to="/devices">← 장비 목록</Link><ErrorState message={error ?? '장비를 찾을 수 없습니다.'} onRetry={() => setRetry(n => n + 1)} /></>
-  const history = (histories[id] ?? []).filter(m => m.dataSource === device.collectionMode)
+  const history = (histories[id] ?? []).filter(m => belongsToDevice(m, device))
   const latest = history.at(-1)
   const lastResponse = history.findLast(m => m.reachable)?.collectedAt ?? device.lastRespondedAt
   const activeAlerts = deviceEvents.filter(e => e.eventType !== 'STATUS_CHANGED' && e.eventStatus === 'ACTIVE')
@@ -53,6 +56,8 @@ function DeviceDetail({ id }: { id: number }) {
     <Link className="back-link" to="/devices">← 장비 목록</Link>
     <div className="page-heading"><div><span className="eyebrow">DEVICE MONITORING</span><h1>{device.name}<span className="heading-dot">.</span></h1><p>{device.ipAddress} <span className="divider">/</span> {typeLabel[device.type]} <span className="divider">/</span> <SourceBadge source={device.collectionMode} /></p></div><div className="heading-actions"><StatusBadge status={device.status} /><button className="button secondary" onClick={() => setEditing(true)}>정보 수정</button></div></div>
     {device.collectionMode === 'SIMULATION' && <div className="notice">시연용 장비입니다. 아래 CPU·메모리·트래픽 및 연결 상태는 생성된 데이터이며 실제 측정값이 아닙니다. 현재 시나리오: <strong>{device.simulationScenario}</strong></div>}
+    <div className="measurement-status"><DataFreshness metric={latest} /><span>마지막 측정 {latest ? formatDate(latest.collectedAt) : '데이터 없음'}</span>{latest?.collectionError && <span>수집 오류: {latest.collectionError} · 네트워크 응답 여부를 판단할 수 없습니다.</span>}</div>
+    {device.collectionMode === 'PING' && <NetworkQualityPanel deviceId={id} session={device.monitoringStartedAt} />}
     <section className="detail-metrics">{[
       ['CPU 사용률', formatNumber(latest?.cpuPercent, '%'), device.collectionMode === 'PING' ? '별도 수집기 필요' : '시뮬레이션 데이터'],
       ['Memory 사용률', formatNumber(latest?.memoryPercent, '%'), device.collectionMode === 'PING' ? '별도 수집기 필요' : '시뮬레이션 데이터'],

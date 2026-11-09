@@ -29,9 +29,11 @@ public class DeviceMetricService {
     }
     @Transactional(readOnly = true)
     public List<DeviceMetricResponse> getRecentMetrics(Long deviceId) {
-        if (devices.findByIdAndDeletedFalse(deviceId).isEmpty())
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "장비를 찾을 수 없습니다.");
-        var recent = new ArrayList<>(repository.findTop60ByDevice_IdOrderByCollectedAtDesc(deviceId));
+        Device device = devices.findByIdAndDeletedFalse(deviceId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "장비를 찾을 수 없습니다."));
+        var recent = new ArrayList<>(device.getMonitoringStartedAt() == null
+                ? repository.findTop60ByDevice_IdOrderByCollectedAtDesc(deviceId)
+                : repository.findTop60ByDevice_IdAndCollectedAtGreaterThanEqualOrderByCollectedAtDesc(deviceId, device.getMonitoringStartedAt()));
         Collections.reverse(recent);
         return recent.stream().map(DeviceMetricResponse::from).toList();
     }
