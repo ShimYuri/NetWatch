@@ -5,7 +5,7 @@ import type { Device } from '../../types/device'
 import type { DeviceMetricMessage, SocketConnectionStatus } from '../../types/monitoring'
 import { addTopologyLink, defaultTopologyPositions, deviceKey, emptyTopology, parseTopology, TOPOLOGY_STORAGE_KEY, topologyLinkId, visibleTopology } from '../../utils/topologyLayout'
 import type { TopologyLayout, TopologyPoint } from '../../utils/topologyLayout'
-import { formatNumber, statusLabel, typeLabel } from '../../utils/format'
+import { formatLatency, statusLabel, typeLabel } from '../../utils/format'
 import { SourceBadge } from '../ui/StatusBadge'
 import { Icon } from '../ui/Icon'
 import { EmptyState } from '../ui/PageState'
@@ -21,7 +21,7 @@ const TopologyDevice = memo(function TopologyDevice({ data, selected }: NodeProp
     <button type="button" className="topology-node-button nodrag" aria-pressed={selected} onClick={() => onSelect(device.id)} aria-label={`${device.name} · ${statusLabel[device.status]} 선택`}>
       <span className="topology-node-top"><Icon name={device.type === 'SERVER' ? 'server' : 'network'} size={20} /><span>{typeLabel[device.type]}</span><i className="status-dot" />{statusLabel[device.status]}</span>
       <strong title={device.name}>{device.name}</strong><span className="mono">{device.ipAddress}</span>
-      <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric?.collectionError ? '수집 오류' : metric ? metric.reachable ? formatNumber(metric.latencyMs, ' ms') : '응답 없음' : '수집 대기'}</span></span>
+      <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric?.collectionError ? '수집 오류' : metric ? metric.reachable ? formatLatency(metric.latencyMs) : '응답 없음' : '수집 대기'}</span></span>
       <DataFreshness metric={metric} />
     </button>
     <span className="topology-drag-grip" aria-hidden="true">⠿</span>
@@ -81,6 +81,7 @@ export function NetworkTopology({ devices, histories, selectedId, onSelect, conn
   return <section className="topology-panel" aria-label="네트워크 토폴로지">
     <div className="topology-heading"><div><span className="eyebrow">NETWORK OPERATIONS / TOPOLOGY</span><h2>네트워크 토폴로지</h2></div><span className={`topology-live ${connected ? 'is-live' : ''}`}><i className="status-dot" />{connected ? 'LIVE · 상태 수신 중' : '연결 대기 · 마지막 수신 상태'}</span></div>
     <div className="topology-toolbar"><p><strong>{devices.length}</strong> 장비 <span>/</span> <strong>{edges.length}</strong> 구성 연결</p><button className="button secondary" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? '연결 편집 완료' : '연결 편집'}</button></div>
+    <label className="topology-mobile-selection">진단할 장비<select aria-label="토폴로지 장비 선택" value={selectedId ?? ''} onChange={event => onSelect(Number(event.target.value))}><option value="" disabled>장비 선택</option>{devices.map(device => <option key={device.id} value={device.id}>{device.name} · {statusLabel[device.status]}</option>)}</select></label>
     <div className="topology-canvas">
       {devices.length === 0 ? <EmptyState title="등록된 장비가 없습니다" description="장비를 등록하면 토폴로지에 자동으로 나타납니다." /> : <ReactFlow<DeviceNode>
         nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={moveNodes}
@@ -88,9 +89,9 @@ export function NetworkTopology({ devices, histories, selectedId, onSelect, conn
         onConnect={connect} nodesConnectable={editing} nodesFocusable={false} edgesFocusable={false}
         deleteKeyCode={null} fitView fitViewOptions={{ padding: .18, maxZoom: 1 }} minZoom={.15} maxZoom={1.6}
         ariaLabelConfig={{ 'controls.zoomIn.ariaLabel': '토폴로지 확대', 'controls.zoomOut.ariaLabel': '토폴로지 축소', 'controls.fitView.ariaLabel': '전체 장비 보기' }}
-      ><Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#42514b" /><Controls showInteractive={false} /></ReactFlow>}
+      ><Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--canvas-grid)" /><Controls showInteractive={false} /></ReactFlow>}
     </div>
-    <div className="topology-footnote"><div className="topology-legend" aria-label="토폴로지 상태 범례">{(['ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'COLLECTION_ERROR', 'UNKNOWN'] as const).map(status => <span className={`tone-${status.toLowerCase()}`} key={status}><i className="status-dot" />{statusLabel[status]}</span>)}</div><p>점선은 사용자 구성 관계입니다. 실제 케이블·링크 상태를측정하지 않습니다.</p><p className="topology-help">장비 클릭: 진단 · ⠿ 드래그: 배치 · 빈 공간 드래그: 이동</p></div>
+    <div className="topology-footnote"><div className="topology-legend" aria-label="토폴로지 상태 범례">{(['ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'COLLECTION_ERROR', 'UNKNOWN'] as const).map(status => <span className={`tone-${status.toLowerCase()}`} key={status}><i className="status-dot" />{statusLabel[status]}</span>)}</div><p>점선은 사용자 구성 관계입니다. 실제 케이블·링크 상태를 측정하지 않습니다.</p><p className="topology-help">장비 클릭: 진단 · ⠿ 드래그: 배치 · 빈 공간 드래그: 이동</p></div>
     {editing && <div className="topology-editor"><form onSubmit={event => { event.preventDefault(); connect({ source, target, sourceHandle: null, targetHandle: null }) }}>
       <label>시작 장비<select aria-label="연결 시작 장비" value={source} onChange={event => setSource(event.target.value)} required><option value="">장비 선택</option>{devices.map(device => <option key={device.id} value={deviceKey(device)}>{device.name}</option>)}</select></label>
       <span aria-hidden="true">↔</span><label>도착 장비<select aria-label="연결 도착 장비" value={target} onChange={event => setTarget(event.target.value)} required><option value="">장비 선택</option>{devices.map(device => <option key={device.id} value={deviceKey(device)}>{device.name}</option>)}</select></label><button className="button primary" type="submit">연결 추가</button>

@@ -1,15 +1,45 @@
 :root {
   font-family: 'DM Sans', 'Segoe UI', 'Malgun Gothic', sans-serif;
-  color: #293d32;
-  background: #f6f8f5;
+  color-scheme: dark;
+  color: var(--text-primary);
+  background: var(--background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --green: #52725e;
-  --green-dark: #365440;
-  --muted: #7d8c82;
-  --border: #e4e9e3;
+  /* 다크 관제 화면의 유일한 색상 정의. 차트·토폴로지도 같은 토큰을 사용한다. */
+  --background: #11191b;
+  --surface: #222d30;
+  --surface-2: #192326;
+  --surface-hover: #2c3b3c;
+  --surface-selected: #2c443a;
+  --text-primary: #f2f5f3;
+  --text-secondary: #c0cdc8;
+  --text-muted: #9eafa9;
+  --primary: #9bc9ae;
+  --primary-hover: #b6dfc5;
+  --on-primary: #172a21;
+  --warning: #e6bb72;
+  --warning-surface: #3b3324;
+  --critical: #e69a8a;
+  --critical-surface: #412f2d;
+  --offline: #efa4a8;
+  --offline-surface: #3d2a2f;
+  --unknown: #b8c3c8;
+  --border: #3c504e;
+  --border-subtle: #30413f;
+  --focus-ring: #b9e1c6;
+  --shadow: #00000033;
+  --overlay: #071012bb;
+  --canvas: #152022;
+  --canvas-grid: #3a4c47;
+  --chart-primary: #9bc9ae;
+  --chart-secondary: #b5c4c2;
+  --chart-warning: #e6bb72;
+  --chart-fill: #253e34;
+  --green: var(--primary);
+  --green-dark: var(--primary-hover);
+  --muted: var(--text-muted);
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 360px; }
@@ -18,9 +48,10 @@ button, input, select { font: inherit; }
 button, select { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .6; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid #91ac96; outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 button { color: inherit; }
+button:disabled { cursor: not-allowed; }
 h1, h2, h3, p { margin: 0; }
 button { border: 0; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-::selection { background: #d9e8da; }
+::selection { background: var(--surface-selected); color: var(--text-primary); }
