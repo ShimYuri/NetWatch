@@ -12,6 +12,8 @@ spring:
       ddl-auto: create-drop
     show-sql: false
 netwatch:
+  traffic:
+    enabled: false
   monitoring:
     enabled: false
   seed:
