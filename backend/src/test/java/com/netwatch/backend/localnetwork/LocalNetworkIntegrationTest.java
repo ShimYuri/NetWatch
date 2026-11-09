@@ -26,6 +26,7 @@ class LocalNetworkIntegrationTest {
     @Autowired LocalNetworkInventory inventory;@Autowired LocalNetworkRegistration registration;
     @Autowired DeviceRepository devices;@Autowired DeviceMetricRepository metrics;@Autowired MonitoringEventRepository events;
     @Autowired DeviceMonitoringService monitoring;@Autowired DeviceStatusEvaluator evaluator;@Autowired MonitoringEventService eventService;
+    @Autowired DeviceMetricService metricService;
     @Autowired NetworkQualityService quality;@Autowired MonitoringDiagnosticEvidence evidence;
     Interfaces network(String ip,String gateway){return new Interfaces(List.of(new Adapter(12,"Mock Ethernet",true,false,List.of(ip+"/24"),"ETHERNET")),gateway==null?null:new Route(12,gateway,25),"Mock default route");}
     void observed(Interfaces n)throws Exception{ReflectionTestUtils.setField(inventory,"cached",null);doReturn(n).when(probe).interfaces(anyInt());}
@@ -53,6 +54,7 @@ class LocalNetworkIntegrationTest {
         register();long id=local().getId();monitoring.monitorDevice(id);
         observed(network("192.0.2.103","192.0.2.1"));monitoring.monitorDevice(id);
         assertEquals(id,local().getId());assertEquals("192.0.2.103",local().getIpAddress());assertEquals(2,metrics.findTop60ByDevice_IdOrderByCollectedAtDesc(id).size());
+        assertEquals(1,metricService.getRecentMetrics(id).size(),"DHCP 변경 직후 첫 표본이 새 세션에서 즉시 조회돼야 함");
     }
     @Test void changedGatewayNeverPingsOldTargetOrSilentlyRebinds()throws Exception{
         register();long id=gateway().getId();observed(network("192.0.2.102","192.0.2.254"));monitoring.monitorDevice(id);

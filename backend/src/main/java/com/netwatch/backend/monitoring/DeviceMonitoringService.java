@@ -57,7 +57,7 @@ public class DeviceMonitoringService {
                 else{device.moveLocalAddress(info.ipv4());evaluator.forget(id);lossTracker.forget(id);
                     inventoryPublisher.send("/topic/inventory",java.util.Map.of("deviceId",id,"action","UPDATED"));}
             }
-            sample=new MonitoringSample(error==null&&info.connected(),null,null,null,null,null,null,CollectionMode.LOCAL_INTERFACE,now,error,info.describe(),gap);
+            sample=new MonitoringSample(error==null&&info.connected(),null,null,null,null,null,null,CollectionMode.LOCAL_INTERFACE,LocalDateTime.now(),error,info.describe(),gap);
             packetLoss=new PacketLossResult(0,0);
         } else {
             String mappingError=null;
