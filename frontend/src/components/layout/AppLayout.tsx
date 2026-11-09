@@ -11,12 +11,13 @@ const links = [
   { to: '/', label: '대시보드', sub: 'Overview', icon: 'grid' as const },
   { to: '/devices', label: '장비 관리', sub: 'Devices', icon: 'server' as const },
   { to: '/alerts', label: '알림 · 이벤트', sub: 'Alerts', icon: 'bell' as const },
+  { to: '/discovery', label: '네트워크 탐색', sub: 'Discovery', icon: 'search' as const },
   { to: '/diagnostics', label: '네트워크 진단', sub: 'Diagnostics', icon: 'pulse' as const },
 ]
 export function AppLayout() {
   const { connectionStatus, error, refresh, invalidMessages, lastMessageAt, lastSyncAt } = useMonitoring()
   const location = useLocation()
-  const title = location.pathname === '/' ? '대시보드' : location.pathname === '/alerts' ? '알림 · 이벤트' : location.pathname === '/diagnostics' ? '네트워크 진단' : '장비 관리'
+  const title = location.pathname === '/' ? '대시보드' : location.pathname === '/alerts' ? '알림 · 이벤트' : location.pathname === '/diagnostics' ? '네트워크 진단' : location.pathname === '/discovery' ? '네트워크 탐색' : '장비 관리'
   const connected = connectionStatus === 'CONNECTED'
   const connectionLabel = { CONNECTED: '실시간 연결됨', CONNECTING: '연결 중', RECONNECTING: '재연결 중', DISCONNECTED: '연결 해제' }[connectionStatus]
   return <div className="app-shell">

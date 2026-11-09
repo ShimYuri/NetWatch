@@ -73,7 +73,29 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; window.__qaMetrics = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this); this.addEventListener('message', event => { const frame = String(event.data); if (frame.includes('destination:/topic/metrics')) { try { window.__qaMetrics.push(JSON.parse(frame.substring(frame.indexOf(String.fromCharCode(10,10))+2).split(String.fromCharCode(0))[0])); window.__qaMetrics = window.__qaMetrics.slice(-60) } catch {} } }) } };` })
-  if (process.argv.includes('--live-network')) {
+  if (process.argv.includes('--discovery-live')) {
+    // 저장된 실제 결과만 GET으로 확인한다. 능동 탐색이나 등록 POST는 보내지 않는다.
+    const history = await (await fetch(`${appUrl}/api/discovery/sessions`)).json()
+    assert.ok(history.length, '수동 캐시 조회 이력이 필요합니다')
+    const result = await (await fetch(`${appUrl}/api/discovery/sessions/${history[0].id}`)).json()
+    assert.equal(result.mode, 'PASSIVE')
+    assert.ok(result.candidates.every(c => c.method !== 'ICMP' && c.latencyMs === null))
+    await navigate(`/discovery?session=${result.id}`)
+    await waitFor(`document.querySelectorAll('.discovery-table tbody tr').length === ${result.candidates.length}`, '실제 수동 관측 행과 UI 일치')
+    await assertDark()
+    checks.push('실제 저장된 수동 관측과 화면 일치 · 캐시 의미 표시 · GET 전용')
+    await screenshot('discovery-live-local-only.png')
+    await navigate(`/discovery?session=${result.id}`)
+    await waitFor(`document.querySelectorAll('.discovery-table tbody tr').length === ${result.candidates.length}`, '새로고침 후 실제 이력 복원')
+    await waitFor("window.__qaSockets.filter(s => s.url.endsWith('/ws') && s.readyState === 1).length === 1", '실서버 단일 소켓 유지')
+    checks.push('새로고침 후 이력 복원 · 기존 실서버 단일 WebSocket')
+    assert.deepEqual(errors, [])
+    console.log(JSON.stringify({ checks, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--discovery')) {
+    const { runDiscoveryChecks } = await import('./discovery-browser-checks.mjs')
+    await runDiscoveryChecks({ call, evaluate, waitFor, clickText, navigate, screenshot, assertDark, setField, checks, errors, setIntercept: handler => { intercept = handler } })
+    console.log(JSON.stringify({ checks, screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--live-network')) {
     // 소유 장비를 등록한 실제 서버에서 GET과 화면 조회만 수행한다. 장애 강제 유발/장비 변경/스캔 없음.
     const devices = await (await fetch(`${appUrl}/api/devices`)).json()
     const local = devices.find(d => d.localBinding === 'LOCAL_HOST')
