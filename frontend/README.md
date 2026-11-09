@@ -196,4 +196,4 @@ npm.cmd run test:browser
 
 ## Git 작업 규칙
 
-루트 [AGENTS.md](../AGENTS.md)에 기능별 테스트·커밋, 영어 Conventional Commits, 사용자 변경 보호, 민감정보 제외와 원격 작업 승인 규칙을 기록했습니다. [커밋별 변경과 검증 내역](docs/COMMIT_HISTORY.md)에서 이번 정리를 확인할 수 있습니다. DashboardPage의 기존 사용자 함수 분리 변경은 미커밋 상태로 보존했습니다.
+루트 [AGENTS.md](../AGENTS.md)에 기능별 테스트·커밋, 영문 타입과 한글 설명의 Conventional Commits, 사용자 변경 보호, 민감정보 제외와 원격 작업 승인 규칙을 기록했습니다. [커밋별 변경과 검증 내역](docs/COMMIT_HISTORY.md)에서 이번 정리를 확인할 수 있습니다. DashboardPage의 기존 사용자 함수 분리 변경은 미커밋 상태로 보존했습니다.

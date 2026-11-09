@@ -92,16 +92,18 @@ PostgreSQL 검증 전 행은 장비 4개·메트릭 33,484개·이벤트 7개였
 
 ## 커밋과 단계별 검증
 
-| 해시 | 영어 메시지 | 해당 변경의 검증 |
+| 해시 | 커밋 메시지 | 해당 변경의 검증 |
 | --- | --- | --- |
-| `96a6881` | `fix: distinguish ping collection errors from missing responses` | backend 27, frontend 14, build/lint |
-| `e01a89f` | `feat: report measured ping quality and data freshness` | backend 30, frontend 18, build/lint, Chrome 14 |
-| `5350d0f` | `feat: add a dark operations workspace` | frontend 19, build/lint, Chrome 14, 토큰·대비 검사 |
-| `d6784c8` | `fix: align migration locks with device collection` | 실제 PostgreSQL staged 기동·재시작, GET 조회, Chrome 복원 2개 흐름, 스크립트 구문 검사 |
-| `181f2be` | `fix: surface transient ping failures in network attention` | frontend 20, build/lint, 최종 Chrome 14; backend 전체 30 재검증 |
-| `f220c04` | `fix: retain outage recovery checks after collection errors` | 실제 staged backend 31개 통과, 수집 오류 사이의 복구 조건 검증 |
+| `8f2afde` | `fix: Ping 수집 오류와 응답 없음 구분` | backend 27, frontend 14, build/lint |
+| `75169c6` | `feat: 실제 Ping 품질 통계와 데이터 신선도 표시` | backend 30, frontend 18, build/lint, Chrome 14 |
+| `7e96e50` | `feat: 다크 테마 기반 관제 화면 구성` | frontend 19, build/lint, Chrome 14, 토큰·대비 검사 |
+| `f5f1bf6` | `fix: 마이그레이션과 장비 수집의 잠금 순서 통일` | 실제 PostgreSQL staged 기동·재시작, GET 조회, Chrome 복원 2개 흐름, 스크립트 구문 검사 |
+| `dc20296` | `fix: 일시적인 Ping 무응답을 관제 확인 목록에 표시` | frontend 20, build/lint, 최종 Chrome 14; backend 전체 30 재검증 |
+| `de407ab` | `fix: 수집 오류 이후에도 무응답 복구 조건 유지` | 실제 staged backend 31개 통과, 수집 오류 사이의 복구 조건 검증 |
 
-이 문서·README·이전 기록 안내·검증 이미지는 `docs: document real monitoring and dark UI validation` 커밋으로 정리한다. 문서 자체의 해시는 Git 이력으로 확인한다.
+2026-11-09 사용자 요청으로 위 작업의 커밋 7개는 콜론 뒤 설명을 한글로 다시 작성했다. 각 커밋의 파일 트리와 기능별 구분은 원본과 동일하며 기존 검증 결과도 같은 코드에 대한 기록이다. 메시지 변경으로 앱 테스트를 재실행하지 않았고, 트리 일치·미커밋 변경 보존·문서 내용을 검증했다.
+
+이 문서·README·이전 기록 안내·검증 이미지는 `docs: 실제 관제와 다크 UI 검증 결과 정리` 커밋으로 정리한다. 문서 자체의 해시는 Git 이력으로 확인한다.
 
 ## 로컬 실행과 실환경 확인
 
