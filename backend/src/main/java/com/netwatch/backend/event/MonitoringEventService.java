@@ -34,6 +34,11 @@ public class MonitoringEventService {
             publisher.publishMonitoringEvent(active.get());
         }
     }
+    @Transactional(readOnly = true)
+    public boolean hasActiveDeviceDown(Device device) {
+        return repository.findFirstByDeviceAndEventTypeAndEventStatusOrderByStartedAtDesc(
+                device, EventType.DEVICE_DOWN, MonitoringEventStatus.ACTIVE).isPresent();
+    }
     private void recover(MonitoringEvent event) {
         event.recover(LocalDateTime.now());
         publisher.publishMonitoringEvent(event);

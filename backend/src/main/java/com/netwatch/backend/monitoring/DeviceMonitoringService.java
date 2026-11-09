@@ -51,6 +51,10 @@ public class DeviceMonitoringService {
         if (sample.reachable()) device.recordResponse(sample.collectedAt());
         DeviceStatus before = device.getStatus();
         PingResult result = new PingResult(sample.reachable(), sample.latencyMs(), sample.collectionError());
+        // 수집 오류·서버 재시작 뒤에도 열린 무응답 이벤트의 복구 연속 조건을 유지한다.
+        if (sample.collectionError() == null && before == DeviceStatus.COLLECTION_ERROR && events.hasActiveDeviceDown(device)) {
+            device.updateStatus(DeviceStatus.OFFLINE);
+        }
         DeviceStatus status = evaluator.evaluateStatus(device, result, packetLoss);
         events.reconcile(device, EventType.COLLECTION_ERROR,
                 sample.collectionError() == null ? null : EventSeverity.WARNING,
