@@ -104,7 +104,9 @@ Dashboard 통계는 실제 장비와 최신 관측을 사용하고, 오래된 �
 
 브라우저 JavaScript 예외는 0건입니다. 실제 장애를 강제로 만들지 않았습니다. 연결 단절·오류·복구, DHCP 주소 변경, 게이트웨이 변경, 주소 충돌 및 관제 공백의 예외 처리는 Mock/H2로 검증했습니다. 실제 DHCP 임대 변경·어댑터 비활성화·공유기 재부팅·VPN 다중 경로는 실행하지 않았습니다.
 
-테스트 중 발견한 두 문제는 수정했습니다. 예외를 주입한 Mock 재설정은 doReturn을 사용하도록 고쳤고, DHCP 변경 직후 새 세션보다 첫 표본 시각이 앞서는 문제는 관측 완료 후 시각을 기록하도록 보정했습니다. 백업 경로 메모의 Windows UTF-8 BOM도 적용 전에 제거했으며 그 실패 시점에는 DB가 변경되지 않았습니다.
+테스트 중 예외를 주입한 Mock 재설정은 doReturn을 사용하도록 고쳤고, DHCP 변경 직후 새 세션보다 첫 표본 시각이 앞서는 문제는 관측 완료 후 시각을 기록하도록 보정했습니다. 백업 경로 메모의 Windows UTF-8 BOM도 적용 전에 제거했으며 그 실패 시점에는 DB가 변경되지 않았습니다.
+
+마지막 기존 5173 주소 검증에서는 디스크 코드와 달리 이전 LiveMetricChart 변환 응답이 제공되어 PC 이력 연동 검사가 실패했습니다. NetWatch Vite 프로세스를 확인하고 재시작한 뒤 최신 분기가 제공되는지 확인했으며, 기존 5173 주소에서 실제 관제 5개 흐름을 다시 실행해 모두 통과했습니다. 미해결 브라우저 실패는 없습니다.
 
 읽기 전용 실제 관제 브라우저 재현:
 
@@ -139,6 +141,6 @@ npm.cmd run test:browser -- --live-network
 
 실제 DHCP 전환과 복잡한 VPN/가상 어댑터 조합, IPv6, 대상별 실제 출구 경로, 보관 장비 복원·이력 페이지 이동, DB 장기 보관 정책, SNMP/에이전트 성능 수집은 후속 작업입니다. 자동 네트워크 스캔·설정 변경·가상 성능 생성은 운영 기능에 포함하지 않습니다.
 
-실행은 기존 README의 PostgreSQL → backend bootRun → frontend Vite 순서입니다. 전환 과정에서 새 backend를 8080으로 기동했고, 기존 사용자 Vite는 유지했습니다. 검증용 H2와 임시 Vite는 정리합니다. DB 연결 설정 원문과 실제 이력/화면/백업은 커밋하지 않았습니다.
+실행은 기존 README의 PostgreSQL → backend bootRun → frontend Vite 순서입니다. 최종 backend는 8080, frontend는 기존 주소 5173에서 새 코드로 재기동해 실제 관제를 유지했습니다. 검증용 H2와 임시 Vite 5186/5187은 종료했습니다. DB 연결 설정 원문과 실제 이력/화면/백업은 커밋하지 않았습니다.
 
 Windows 어댑터 메타데이터 근거: [Microsoft MSFT_NetAdapter](https://learn.microsoft.com/en-us/windows/win32/fwp/wmi/netadaptercimprov/msft-netadapter), [Get-NetAdapter](https://learn.microsoft.com/en-us/powershell/module/netadapter/get-netadapter).
