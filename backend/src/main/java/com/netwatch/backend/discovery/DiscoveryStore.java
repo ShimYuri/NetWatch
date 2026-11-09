@@ -34,7 +34,11 @@ public class DiscoveryStore {
 
   @Transactional(readOnly = true)
   public DiscoveryResponse get(long id) {
-    var session = entity(id);
+    var session =
+        sessions
+            .findById(id)
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "탐색 이력을 찾을 수 없습니다."));
     var found = candidates.findBySession_IdOrderByIdAsc(id);
     var existing =
         found.isEmpty()
@@ -136,7 +140,7 @@ public class DiscoveryStore {
 
   private DiscoverySession entity(long id) {
     return sessions
-        .findById(id)
+        .findLockedById(id)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "탐색 이력을 찾을 수 없습니다."));
   }
 }

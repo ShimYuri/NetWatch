@@ -386,4 +386,50 @@ class DiscoveryIntegrationTest {
     assertEquals(State.NETWORK_CHANGED, result.state());
     assertFalse(result.candidates().isEmpty());
   }
+
+  @Test
+  void cancellationAndResultWritesAreSerializedWithoutLosingObservations() throws Exception {
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      for (int trial = 0; trial < 8; trial++) {
+        var run = store.create(Mode.PASSIVE, service.scope(), config);
+        var ready = new CountDownLatch(1);
+        var append =
+            executor.submit(
+                () -> {
+                  ready.await();
+                  store.append(
+                      run.id(),
+                      List.of(
+                          new Observation(
+                              "192.168.50.2",
+                              null,
+                              null,
+                              DeviceType.UNKNOWN,
+                              Method.NEIGHBOR_CACHE,
+                              ResponseStatus.CACHE_ONLY,
+                              "STALE",
+                              null,
+                              Instant.now(),
+                              "Mock cache",
+                              null)));
+                  return null;
+                });
+        var cancel =
+            executor.submit(
+                () -> {
+                  ready.await();
+                  store.cancelling(run.id());
+                  return null;
+                });
+        ready.countDown();
+        append.get(3, TimeUnit.SECONDS);
+        cancel.get(3, TimeUnit.SECONDS);
+        store.finish(run.id(), State.CANCELLED, "Mock cancellation");
+        var result = store.get(run.id());
+        assertEquals(State.CANCELLED, result.state());
+        assertEquals(1, result.resultCount());
+        assertEquals(1, result.candidates().size());
+      }
+    }
+  }
 }
