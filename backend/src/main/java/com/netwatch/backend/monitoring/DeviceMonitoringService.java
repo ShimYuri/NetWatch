@@ -1,7 +1,7 @@
 package com.netwatch.backend.monitoring;
 
 import com.netwatch.backend.device.*;
-import com.netwatch.backend.event.MonitoringEventService;
+import com.netwatch.backend.event.*;
 import com.netwatch.backend.metric.DeviceMetricService;
 import com.netwatch.backend.websocket.*;
 import org.springframework.stereotype.Service;
@@ -42,15 +42,20 @@ public class DeviceMonitoringService {
             packetLoss = new PacketLossResult(sample.packetLossPercent(), 10);
         } else {
             PingResult result = ping.ping(device.getIpAddress());
-            packetLoss = lossTracker.recordAndCalculatePacketLoss(id, result.reachable());
-            sample = new MonitoringSample(result.reachable(), result.latencyMs(), packetLoss.packetLossPercent(),
-                    null, null, null, null, CollectionMode.PING, LocalDateTime.now());
+            packetLoss = result.collectionError() == null
+                    ? lossTracker.recordAndCalculatePacketLoss(id, result.reachable()) : new PacketLossResult(0, 0);
+            sample = new MonitoringSample(result.reachable(), result.latencyMs(),
+                    result.collectionError() == null ? packetLoss.packetLossPercent() : null,
+                    null, null, null, null, CollectionMode.PING, LocalDateTime.now(), result.collectionError());
         }
         if (sample.reachable()) device.recordResponse(sample.collectedAt());
         DeviceStatus before = device.getStatus();
-        PingResult result = new PingResult(sample.reachable(), sample.latencyMs());
+        PingResult result = new PingResult(sample.reachable(), sample.latencyMs(), sample.collectionError());
         DeviceStatus status = evaluator.evaluateStatus(device, result, packetLoss);
-        status = alerts.evaluate(device, sample, status, packetLoss.hasEnoughSamples());
+        events.reconcile(device, EventType.COLLECTION_ERROR,
+                sample.collectionError() == null ? null : EventSeverity.WARNING,
+                "Ping 수집기 오류: " + sample.collectionError() + " (장비 고장 여부를 판단할 수 없습니다)");
+        if (sample.collectionError() == null) status = alerts.evaluate(device, sample, status, packetLoss.hasEnoughSamples());
         device.updateStatus(status);
         if (before != status) {
             events.recordStatusChange(device, before, status);

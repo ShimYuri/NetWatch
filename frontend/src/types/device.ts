@@ -1,5 +1,5 @@
 export type DeviceType = 'ROUTER' | 'SWITCH' | 'SERVER'
-export type DeviceStatus = 'UNKNOWN' | 'ONLINE' | 'WARNING' | 'CRITICAL' | 'OFFLINE'
+export type DeviceStatus = 'UNKNOWN' | 'ONLINE' | 'WARNING' | 'CRITICAL' | 'OFFLINE' | 'COLLECTION_ERROR'
 export type CollectionMode = 'PING' | 'SIMULATION'
 export type SimulationScenario = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'DOWN'
 

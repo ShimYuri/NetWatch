@@ -17,6 +17,7 @@ public class MonitoringScheduler {
     public void monitorNetworkDevices() {
         // 장비별 트랜잭션으로 한 장비의 오류가 나머지 수집을 롤백하지 않도록 한다.
         for (var device : devices.findAllByDeletedFalseOrderByIdAsc()) {
+            if (Thread.currentThread().isInterrupted()) break;
             try { service.monitorDevice(device.getId()); }
             catch (Exception ex) { log.error("장비 수집 실패: id={}", device.getId(), ex); }
         }

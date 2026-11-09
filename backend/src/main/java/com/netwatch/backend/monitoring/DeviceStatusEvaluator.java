@@ -42,6 +42,11 @@ public class DeviceStatusEvaluator {
             PacketLossResult packetLossResult
     ) {
 
+        if (pingResult.collectionError() != null) {
+            // 수집기 오류는 연속 ICMP 실패 횟수에 포함하지 않는다.
+            forget(monitoringDevice.getId());
+            return DeviceStatus.COLLECTION_ERROR;
+        }
         DeviceMonitoringState monitoringState =
                 monitoringStates.computeIfAbsent(
                         monitoringDevice.getId(),
@@ -49,7 +54,8 @@ public class DeviceStatusEvaluator {
                 );
 
         DeviceStatus currentStatus =
-                monitoringDevice.getStatus();
+                monitoringDevice.getStatus() == DeviceStatus.COLLECTION_ERROR
+                        ? DeviceStatus.UNKNOWN : monitoringDevice.getStatus();
 
         if (!pingResult.reachable()) {
             return evaluateUnreachableStatus(

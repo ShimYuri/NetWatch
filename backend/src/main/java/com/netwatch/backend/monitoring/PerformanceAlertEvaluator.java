@@ -19,8 +19,10 @@ public class PerformanceAlertEvaluator {
     public PerformanceAlertEvaluator(MonitoringEventService events) { this.events = events; }
     public DeviceStatus evaluate(Device device, MonitoringSample sample, DeviceStatus status, boolean enoughLossSamples) {
         boolean down = status == DeviceStatus.OFFLINE;
-        events.reconcile(device, EventType.DEVICE_DOWN, down ? EventSeverity.CRITICAL : null,
-                device.getName() + " 장비에 연결할 수 없습니다.");
+        if (down || sample.reachable()) {
+            events.reconcile(device, EventType.DEVICE_DOWN, down ? EventSeverity.CRITICAL : null,
+                    device.getName() + " ICMP 응답 없음. 방화벽·경로·전원 상태를 확인하세요. 장비 고장을 확정하지 않습니다.");
+        }
         // 연결 실패 시 성능값을 0으로 간주하지 않는다. 기존 성능 Alert는 복구 응답에서 판단한다.
         if (!sample.reachable() || down) return status;
         EventSeverity cpu = severity(sample.cpuPercent(), cpuWarning, cpuCritical);

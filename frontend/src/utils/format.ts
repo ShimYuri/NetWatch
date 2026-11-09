@@ -1,7 +1,7 @@
 import type { DeviceStatus } from '../types/device'
 
 export const statusLabel: Record<DeviceStatus, string> = {
-  UNKNOWN: '확인 중', ONLINE: '정상', WARNING: '경고', CRITICAL: '심각', OFFLINE: '연결 끊김',
+  UNKNOWN: '확인 중', ONLINE: '정상', WARNING: '경고', CRITICAL: '심각', OFFLINE: '응답 없음', COLLECTION_ERROR: '수집 오류',
 }
 export const typeLabel = { ROUTER: '라우터', SWITCH: '스위치', SERVER: '서버' }
 export function formatDate(value: string | null | undefined) {

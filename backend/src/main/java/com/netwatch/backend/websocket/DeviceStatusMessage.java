@@ -10,7 +10,7 @@ public record DeviceStatusMessage(
         DeviceStatus status,
         boolean reachable,
         Long latencyMs,
-        double packetLossPercent,
+        Double packetLossPercent,
         LocalDateTime statusChangedAt
 ) {
 }

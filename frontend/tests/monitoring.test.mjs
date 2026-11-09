@@ -24,6 +24,13 @@ test('알 수 없는 이벤트와 장비 상태를 거부한다', () => {
   assert.equal(isEvent(event({ eventType: 'MISSING' })), false)
   assert.equal(isStatus({ deviceId: 1, deviceName: 'test', status: 'MISSING', reachable: false, latencyMs: null, packetLossPercent: 100, statusChangedAt: '2026-11-07T10:00:00' }), false)
 })
+
+test('수집 오류에서는 미측정 손실률을 null로 받고 네트워크 손실과 구분한다', () => {
+  assert.equal(isMetric(metric({ collectionError: 'EXECUTION_ERROR', reachable: false, latencyMs: null, packetLossPercent: null })), true)
+  assert.equal(isMetric(metric({ collectionError: 'EXECUTION_ERROR', packetLossPercent: 0 })), false)
+  assert.equal(isMetric(metric({ packetLossPercent: null })), false)
+  assert.equal(isEvent(event({ eventType: 'COLLECTION_ERROR' })), true)
+})
 test('메트릭을 시간 순서로 병합하고 최근 60개로 제한한다', () => {
   const samples = Array.from({ length: 80 }, (_, n) => metric({ collectedAt: new Date(1794000000000 + n * 1000).toISOString() }))
   const result = mergeMetrics(samples.toReversed(), [samples.at(-1)])

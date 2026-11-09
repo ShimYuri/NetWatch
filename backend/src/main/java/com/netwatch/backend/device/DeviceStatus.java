@@ -5,5 +5,6 @@ public enum DeviceStatus {
     ONLINE,
     WARNING,
     CRITICAL,
+    COLLECTION_ERROR,
     OFFLINE
 }

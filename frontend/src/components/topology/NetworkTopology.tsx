@@ -20,7 +20,7 @@ const TopologyDevice = memo(function TopologyDevice({ data, selected }: NodeProp
     <button type="button" className="topology-node-button nodrag" aria-pressed={selected} onClick={() => onSelect(device.id)} aria-label={`${device.name} · ${statusLabel[device.status]} 선택`}>
       <span className="topology-node-top"><Icon name={device.type === 'SERVER' ? 'server' : 'network'} size={20} /><span>{typeLabel[device.type]}</span><i className="status-dot" />{statusLabel[device.status]}</span>
       <strong title={device.name}>{device.name}</strong><span className="mono">{device.ipAddress}</span>
-      <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric ? metric.reachable ? formatNumber(metric.latencyMs, ' ms') : '응답 없음' : '수집 대기'}</span></span>
+      <span className="topology-node-bottom"><SourceBadge source={device.collectionMode} /><span>{metric?.collectionError ? '수집 오류' : metric ? metric.reachable ? formatNumber(metric.latencyMs, ' ms') : '응답 없음' : '수집 대기'}</span></span>
     </button>
     <span className="topology-drag-grip" aria-hidden="true">⠿</span>
     <Handle type="source" position={Position.Right} aria-label="연결 시작점" />

@@ -27,6 +27,7 @@
 .tone-critical { --node-tone: #f29973; }
 .tone-offline { --node-tone: #f08085; }
 .tone-unknown { --node-tone: #a3b1bb; }
+.tone-collection_error { --node-tone: #e5be68; }
 .topology-device { width: 225px; border: 1px solid #60756a; border-left: 3px solid var(--node-tone); border-radius: 8px; background: #2b3932; color: #edf3ee; box-shadow: 0 5px 15px #07150e20; position: relative; }
 .topology-device.is-selected { outline: 2px solid #bdd1b6; outline-offset: 4px; }
 .topology-node-button { width: 100%; background: transparent; padding: 14px; text-align: left; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 7px; }

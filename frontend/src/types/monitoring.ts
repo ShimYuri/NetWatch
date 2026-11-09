@@ -6,7 +6,7 @@ export interface DeviceStatusMessage {
   status: DeviceStatus
   reachable: boolean
   latencyMs: number | null
-  packetLossPercent: number
+  packetLossPercent: number | null
   statusChangedAt: string
 }
 export interface DeviceMetricMessage {
@@ -14,13 +14,16 @@ export interface DeviceMetricMessage {
   deviceName: string
   reachable: boolean
   latencyMs: number | null
-  packetLossPercent: number
+  packetLossPercent: number | null
   collectedAt: string
   cpuPercent: number | null
   memoryPercent: number | null
   networkInMbps: number | null
   networkOutMbps: number | null
   dataSource: CollectionMode
+  collectionError?: string | null
+  deviceStatus?: DeviceStatus | null
+  lastRespondedAt?: string | null
 }
 export interface DeviceMetricChartPoint {
   collectedAt: string
@@ -33,7 +36,7 @@ export interface DeviceMetricChartPoint {
   networkOutMbps?: number | null
 }
 export type SocketConnectionStatus = 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'
-export type MonitoringEventType = 'DEVICE_DOWN' | 'CPU_HIGH' | 'MEMORY_HIGH' | 'LATENCY_HIGH' | 'PACKET_LOSS_HIGH' | 'STATUS_CHANGED'
+export type MonitoringEventType = 'DEVICE_DOWN' | 'CPU_HIGH' | 'MEMORY_HIGH' | 'LATENCY_HIGH' | 'PACKET_LOSS_HIGH' | 'STATUS_CHANGED' | 'COLLECTION_ERROR'
 export type MonitoringEventSeverity = 'INFO' | 'WARNING' | 'CRITICAL'
 export type MonitoringEventStatus = 'ACTIVE' | 'RECOVERED'
 export interface MonitoringEventMessage {

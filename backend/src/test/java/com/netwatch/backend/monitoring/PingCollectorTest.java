@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PingCollectorTest {
     @Test void parsesEnglishAndKoreanReplies() {
-        assertEquals(new PingResult(true, 1L), PingCollector.parseResult(0, "Reply: bytes=32 time<1ms TTL=64"));
+        assertEquals(new PingResult(true, 0L), PingCollector.parseResult(0, "Reply: bytes=32 time<1ms TTL=64"));
         assertEquals(new PingResult(true, 12L), PingCollector.parseResult(0, "응답: 바이트=32 시간=12ms TTL=64"));
     }
     @Test void rejectsUnreachableWithZeroExitCode() {

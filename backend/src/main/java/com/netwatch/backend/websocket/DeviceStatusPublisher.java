@@ -21,7 +21,7 @@ public class DeviceStatusPublisher {
     public void publishDeviceStatusChange(
             Device monitoringDevice,
             PingResult pingResult,
-            double packetLossPercent
+            Double packetLossPercent
     ) {
 
         DeviceStatusMessage deviceStatusMessage =

@@ -16,7 +16,7 @@ public class SimulationCollector {
             case DOWN -> 0;
         };
         return new MonitoringSample(reachable, reachable ? 8L + Math.round(Math.abs(wave) * 6) : null,
-                reachable ? 0 : 100, reachable ? cpu : null, reachable ? 48 + wave * 9 : null,
+                reachable ? 0.0 : 100.0, reachable ? cpu : null, reachable ? 48 + wave * 9 : null,
                 reachable ? 12 + wave * 4 : null, reachable ? 7 + wave * 2 : null,
                 CollectionMode.SIMULATION, LocalDateTime.now());
     }

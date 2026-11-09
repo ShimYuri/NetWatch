@@ -1,4 +1,5 @@
 /* 세이지 그린과 중성 회색으로 구성한 로컬 관제 화면 */
+.status-collection_error { color: #996328; background: #fff0d8; }
 .app-shell { display: flex; min-height: 100vh; font-size: 15px; }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: 232px; background: #fff; border-right: 1px solid var(--border); padding: 32px 19px 18px; display: flex; flex-direction: column; z-index: 20; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 27px; font-weight: 700; letter-spacing: -1.4px; }

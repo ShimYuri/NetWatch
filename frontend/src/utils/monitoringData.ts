@@ -8,25 +8,29 @@ const nullablePercent = (v: unknown) => v === null || percent(v)
 const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
 const id = (v: unknown) => number(v) && Number.isSafeInteger(v) && v > 0
 const source = (v: unknown) => v === 'PING' || v === 'SIMULATION'
+const statuses = ['UNKNOWN', 'ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'COLLECTION_ERROR']
 
 // 네트워크 경계에서는 타입 단언 대신 필드와 범위를 검증한다.
 export function isMetric(v: unknown): v is DeviceMetricMessage {
   return record(v) && id(v.deviceId) && typeof v.deviceName === 'string'
     && typeof v.reachable === 'boolean' && date(v.collectedAt)
-    && nullableNumber(v.latencyMs) && percent(v.packetLossPercent)
+    && nullableNumber(v.latencyMs) && (percent(v.packetLossPercent) || (typeof v.collectionError === 'string' && v.packetLossPercent === null))
+    && (v.collectionError == null || (typeof v.collectionError === 'string' && v.collectionError.length <= 100 && !v.reachable && v.latencyMs === null && v.packetLossPercent === null))
+    && (v.deviceStatus == null || statuses.includes(String(v.deviceStatus)))
+    && (v.lastRespondedAt == null || date(v.lastRespondedAt))
     && nullablePercent(v.cpuPercent) && nullablePercent(v.memoryPercent)
     && nullableNumber(v.networkInMbps) && nullableNumber(v.networkOutMbps) && source(v.dataSource)
     && (v.dataSource === 'SIMULATION' || [v.cpuPercent, v.memoryPercent, v.networkInMbps, v.networkOutMbps].every(n => n === null))
 }
 export function isStatus(v: unknown): v is DeviceStatusMessage {
   return record(v) && id(v.deviceId) && typeof v.deviceName === 'string'
-    && ['UNKNOWN', 'ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE'].includes(String(v.status))
+    && statuses.includes(String(v.status))
     && typeof v.reachable === 'boolean' && date(v.statusChangedAt)
-    && nullableNumber(v.latencyMs) && percent(v.packetLossPercent)
+    && nullableNumber(v.latencyMs) && (percent(v.packetLossPercent) || (v.status === 'COLLECTION_ERROR' && v.packetLossPercent === null))
 }
 export function isEvent(v: unknown): v is MonitoringEventMessage {
   return record(v) && id(v.eventId) && id(v.deviceId) && typeof v.deviceName === 'string'
-    && ['DEVICE_DOWN', 'CPU_HIGH', 'MEMORY_HIGH', 'LATENCY_HIGH', 'PACKET_LOSS_HIGH', 'STATUS_CHANGED'].includes(String(v.eventType))
+    && ['DEVICE_DOWN', 'CPU_HIGH', 'MEMORY_HIGH', 'LATENCY_HIGH', 'PACKET_LOSS_HIGH', 'STATUS_CHANGED', 'COLLECTION_ERROR'].includes(String(v.eventType))
     && ['INFO', 'WARNING', 'CRITICAL'].includes(String(v.severity))
     && ['ACTIVE', 'RECOVERED'].includes(String(v.eventStatus)) && typeof v.message === 'string'
     && date(v.startedAt) && (v.recoveredAt === null || date(v.recoveredAt))
