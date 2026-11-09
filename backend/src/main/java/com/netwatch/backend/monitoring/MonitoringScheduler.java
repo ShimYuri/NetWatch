@@ -13,7 +13,7 @@ public class MonitoringScheduler {
     private final DeviceMonitoringService service;
     private final DeviceRepository devices;
     public MonitoringScheduler(DeviceMonitoringService service, DeviceRepository devices) { this.service = service; this.devices = devices; }
-    @Scheduled(fixedDelayString = "${netwatch.monitoring.interval-ms:2000}")
+    @Scheduled(fixedDelayString = "${netwatch.monitoring.interval-ms:10000}")
     public void monitorNetworkDevices() {
         // 장비별 트랜잭션으로 한 장비의 오류가 나머지 수집을 롤백하지 않도록 한다.
         for (var device : devices.findAllByDeletedFalseOrderByIdAsc()) {

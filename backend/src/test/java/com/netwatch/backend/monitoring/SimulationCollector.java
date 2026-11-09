@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 
 @Component
-public class SimulationCollector {
+public class SimulationCollector implements DevelopmentMetricCollector {
     public MonitoringSample collect(Device device) {
         double wave = Math.sin(System.currentTimeMillis() / 6000.0 + device.getId());
         boolean reachable = device.getSimulationScenario() != SimulationScenario.DOWN;

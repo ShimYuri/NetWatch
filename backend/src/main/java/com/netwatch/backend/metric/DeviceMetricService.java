@@ -14,10 +14,11 @@ import java.util.*;
 @Service
 public class DeviceMetricService {
     private final DeviceMetricRepository repository;
+    private final com.netwatch.backend.monitoring.MonitoringPolicy policy;
     private final DeviceRepository devices;
     @Value("${netwatch.monitoring.metric-save-seconds:10}") private long saveInterval = 10;
-    public DeviceMetricService(DeviceMetricRepository repository, DeviceRepository devices) {
-        this.repository = repository; this.devices = devices;
+    public DeviceMetricService(DeviceMetricRepository repository, DeviceRepository devices, com.netwatch.backend.monitoring.MonitoringPolicy policy) {
+        this.policy=policy; this.repository = repository; this.devices = devices;
     }
     @Transactional
     public void recordMetric(Device device, MonitoringSample sample) {
@@ -29,7 +30,7 @@ public class DeviceMetricService {
     }
     @Transactional(readOnly = true)
     public List<DeviceMetricResponse> getRecentMetrics(Long deviceId) {
-        Device device = devices.findByIdAndDeletedFalse(deviceId).orElseThrow(() ->
+        Device device = devices.findByIdAndDeletedFalse(deviceId).filter(policy::visible).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "장비를 찾을 수 없습니다."));
         var recent = new ArrayList<>(device.getMonitoringStartedAt() == null
                 ? repository.findTop60ByDevice_IdOrderByCollectedAtDesc(deviceId)
@@ -39,6 +40,6 @@ public class DeviceMetricService {
     }
     @Transactional(readOnly = true)
     public List<DeviceMetricResponse> getLatestMetrics() {
-        return repository.findLatestForActiveDevices().stream().map(DeviceMetricResponse::from).toList();
+        return repository.findLatestForActiveDevices().stream().filter(m->policy.visible(m.getDevice())).map(DeviceMetricResponse::from).toList();
     }
 }

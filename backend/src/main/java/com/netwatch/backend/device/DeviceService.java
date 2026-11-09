@@ -14,6 +14,7 @@ import java.util.*;
 @Transactional(readOnly = true)
 public class DeviceService {
     private final DeviceRepository repository;
+    private final MonitoringPolicy policy;
     private final CommittedMessagePublisher publisher;
     private final MonitoringEventService events;
     private final DeviceStatusEvaluator evaluator;
@@ -21,17 +22,18 @@ public class DeviceService {
 
     public DeviceService(DeviceRepository repository, CommittedMessagePublisher publisher,
                          MonitoringEventService events, DeviceStatusEvaluator evaluator,
-                         DevicePacketLossTracker lossTracker) {
+                         DevicePacketLossTracker lossTracker, MonitoringPolicy policy) {
+        this.policy=policy;
         this.repository = repository; this.publisher = publisher; this.events = events;
         this.evaluator = evaluator; this.lossTracker = lossTracker;
     }
 
     public List<DeviceResponse> getDevices() {
-        return repository.findAllByDeletedFalseOrderByIdAsc().stream().map(DeviceResponse::from).toList();
+        return repository.findAllByDeletedFalseOrderByIdAsc().stream().filter(policy::visible).map(DeviceResponse::from).toList();
     }
     public DeviceResponse getDevice(Long id) { return DeviceResponse.from(requireDevice(id)); }
     public Device requireDevice(Long id) {
-        return repository.findByIdAndDeletedFalse(id).orElseThrow(DeviceService::notFound);
+        return repository.findByIdAndDeletedFalse(id).filter(policy::visible).orElseThrow(DeviceService::notFound);
     }
     private Device lockDevice(Long id) {
         return repository.findActiveForUpdate(id).orElseThrow(DeviceService::notFound);
@@ -80,6 +82,7 @@ public class DeviceService {
         notifyInventory(id, "DELETED");
     }
     private void configure(Device device, DeviceRequest r) {
+        if(r.collectionMode()==CollectionMode.SIMULATION&&!policy.developmentFixtures()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"운영 환경에서는 시뮬레이션 장비를 등록할 수 없습니다.");
         device.configure(r.name().trim(), r.type(), r.ipAddress(),
                 r.hostname() == null || r.hostname().isBlank() ? null : r.hostname().trim(),
                 r.snmpEnabled(), r.collectionMode(), r.simulationScenario());

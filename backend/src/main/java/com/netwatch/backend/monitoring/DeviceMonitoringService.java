@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 public class DeviceMonitoringService {
     private final DeviceRepository devices;
     private final PingCollector ping;
-    private final SimulationCollector simulation;
+    private final org.springframework.beans.factory.ObjectProvider<DevelopmentMetricCollector> simulation;
     private final DevicePacketLossTracker lossTracker;
     private final DeviceStatusEvaluator evaluator;
     private final PerformanceAlertEvaluator alerts;
@@ -21,7 +21,7 @@ public class DeviceMonitoringService {
     private final DeviceMetricPublisher metricPublisher;
     private final DeviceStatusPublisher statusPublisher;
 
-    public DeviceMonitoringService(DeviceRepository devices, PingCollector ping, SimulationCollector simulation,
+    public DeviceMonitoringService(DeviceRepository devices, PingCollector ping, org.springframework.beans.factory.ObjectProvider<DevelopmentMetricCollector> simulation,
             DevicePacketLossTracker lossTracker, DeviceStatusEvaluator evaluator, PerformanceAlertEvaluator alerts,
             MonitoringEventService events, DeviceMetricService metrics,
             DeviceMetricPublisher metricPublisher, DeviceStatusPublisher statusPublisher) {
@@ -38,7 +38,9 @@ public class DeviceMonitoringService {
         MonitoringSample sample;
         PacketLossResult packetLoss;
         if (device.getCollectionMode() == CollectionMode.SIMULATION) {
-            sample = simulation.collect(device);
+            var collector=simulation.getIfAvailable();
+            if(collector==null)return;
+            sample = collector.collect(device);
             packetLoss = new PacketLossResult(sample.packetLossPercent(), 10);
         } else {
             PingResult result = ping.ping(device.getIpAddress());

@@ -17,8 +17,9 @@ public class MonitoringEventService {
     private final MonitoringEventRepository repository;
     private final MonitoringEventPublisher publisher;
     private final DeviceRepository devices;
-    public MonitoringEventService(MonitoringEventRepository repository, MonitoringEventPublisher publisher, DeviceRepository devices) {
-        this.repository = repository; this.publisher = publisher; this.devices = devices;
+    private final com.netwatch.backend.monitoring.MonitoringPolicy policy;
+    public MonitoringEventService(MonitoringEventRepository repository, MonitoringEventPublisher publisher, DeviceRepository devices, com.netwatch.backend.monitoring.MonitoringPolicy policy) {
+        this.policy=policy; this.repository = repository; this.publisher = publisher; this.devices = devices;
     }
 
     @Transactional
@@ -64,7 +65,9 @@ public class MonitoringEventService {
     }
     @Transactional(readOnly = true)
     public List<MonitoringEventResponse> query(Long deviceId, EventSeverity severity, MonitoringEventStatus status, boolean alertsOnly) {
-        Specification<MonitoringEvent> spec = (root, query, cb) -> cb.conjunction();
+        // 보관한 샘플·삭제 장비의 Alert는 실제 관제 통계에 섞지 않는다. 원본 이력은 DB에 유지한다.
+        Specification<MonitoringEvent> spec = (root, query, cb) -> cb.isFalse(root.get("device").get("deleted"));
+        if(!policy.developmentFixtures())spec=spec.and((root,query,cb)->cb.and(cb.notEqual(root.get("dataSource"),CollectionMode.SIMULATION),cb.notEqual(root.get("device").get("collectionMode"),CollectionMode.SIMULATION)));
         if (deviceId != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("device").get("id"), deviceId));
         if (severity != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("severity"), severity));
         if (status != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("eventStatus"), status));

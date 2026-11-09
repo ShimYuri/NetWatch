@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
-@ConditionalOnProperty(name = "netwatch.seed.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "netwatch.seed.enabled", havingValue = "true", matchIfMissing = false)
 public class DataInitializer {
 
     @Bean
