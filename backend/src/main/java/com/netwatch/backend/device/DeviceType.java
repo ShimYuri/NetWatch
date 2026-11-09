@@ -4,5 +4,6 @@ public enum DeviceType {
     ROUTER,
     SWITCH,
     SERVER,
-    COMPUTER
+    COMPUTER,
+    UNKNOWN
 }

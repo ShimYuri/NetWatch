@@ -102,6 +102,7 @@ public class Device {
     public SimulationScenario getSimulationScenario() { return simulationScenario; }
     public LocalDateTime getLastRespondedAt() { return lastRespondedAt; }
     public void recordResponse(LocalDateTime time) { lastRespondedAt = time; }
+    public boolean isDeleted(){return deleted;}
     public void archive() { deleted = true; }
 
     public void configure(String name, DeviceType type, String ipAddress, String hostname,

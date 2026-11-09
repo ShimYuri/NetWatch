@@ -9,6 +9,7 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
     List<Device> findAllByDeletedFalseOrderByIdAsc();
     Optional<Device> findByIdAndDeletedFalse(Long id);
     boolean existsByIpAddress(String ipAddress);
+    List<Device> findAllByIpAddressIn(java.util.Collection<String> addresses);
     Optional<Device> findByIpAddress(String ipAddress);
     Optional<Device> findByLocalBindingAndDeletedFalse(String localBinding);
     boolean existsByIpAddressAndIdNot(String ipAddress, Long id);

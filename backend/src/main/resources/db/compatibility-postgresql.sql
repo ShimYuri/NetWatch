@@ -8,7 +8,7 @@ ALTER TABLE IF EXISTS devices ADD CONSTRAINT devices_status_check CHECK (status 
     'UNKNOWN', 'ONLINE', 'WARNING', 'CRITICAL', 'OFFLINE', 'COLLECTION_ERROR'
 ));
 ALTER TABLE IF EXISTS devices DROP CONSTRAINT IF EXISTS devices_type_check;
-ALTER TABLE IF EXISTS devices ADD CONSTRAINT devices_type_check CHECK(type IN ('ROUTER','SWITCH','SERVER','COMPUTER'));
+ALTER TABLE IF EXISTS devices ADD CONSTRAINT devices_type_check CHECK(type IN ('ROUTER','SWITCH','SERVER','COMPUTER','UNKNOWN'));
 ALTER TABLE IF EXISTS devices DROP CONSTRAINT IF EXISTS devices_collection_mode_check;
 ALTER TABLE IF EXISTS devices ADD CONSTRAINT devices_collection_mode_check CHECK(collection_mode IN ('PING','LOCAL_INTERFACE','SIMULATION'));
 ALTER TABLE IF EXISTS metric_history DROP CONSTRAINT IF EXISTS metric_history_data_source_check;
