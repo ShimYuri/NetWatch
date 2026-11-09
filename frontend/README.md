@@ -8,6 +8,20 @@ Windows에서 실행하는 Local-first 네트워크 관제 서비스입니다. �
 
 Network Diagnostics를 추가했습니다. 사용 방법·검사 범위·설정·아키텍처·검증 내역은 [네트워크 진단 개발 기록](docs/NETWORK_DIAGNOSTICS.md)을 참고하세요.
 
+Network Discovery에서 현재 Windows 개인 LAN의 이웃 캐시를 조회하고, 선택한 후보만 관제 장비로 등록할 수 있습니다. 범위 승인 후 실행하는 제한적 ICMP 탐색도 제공합니다. [탐색 기능·범위 보호·검증 기록](docs/NETWORK_DISCOVERY.md)을 참고하세요.
+
+## 네트워크 장비 탐색
+
+- 사이드바 **네트워크 탐색**에서 동적으로 확인한 인터페이스·게이트웨이·사설망 범위를 확인합니다. 화면에 진입했다고 탐색이 실행되지는 않습니다.
+- 기본 **이웃 캐시 조회**는 Windows `Get-NetNeighbor`를 읽으며 Ping을 보내지 않습니다. 캐시와 관측 시각은 현재 온라인 상태나 실제 마지막 통신 시각을 보장하지 않습니다.
+- **능동 ICMP 탐색**은 현재 표시된 개인 네트워크 범위에 동의하고 실행한 경우에만 동작합니다. 최대 /24, 동시 4개 이하, 초당 4회 이하, 요청·전체 시간 제한과 취소를 적용합니다. 인터페이스·범위 변경 시 재승인이 필요합니다.
+- 공인망·VPN·가상 어댑터·다른 서브넷·실행 PC·네트워크·브로드캐스트 주소를 능동 대상에서 제외합니다. 포트 검사와 SNMP 요청은 보내지 않습니다.
+- 후보의 출처·응답·IP/MAC을 검토한 뒤 **관제 등록**으로 기존 등록 폼을 엽니다. 종류 미확인을 지원하며, 자동 등록·ONLINE 확정·장비 간 연결 추정은 하지 않습니다.
+- 신규 장비는 기존 Ping 수집·이벤트·Dashboard·토폴로지·WebSocket을 사용합니다. IP 중복은 막되 같은 IP/MAC만으로 후보의 물리적 동일성을 확정하지 않습니다.
+- 진행 중 화면을 이동해도 승인된 서버 작업은 계속됩니다. 중단하려면 취소 버튼을 사용하세요. 완료·부분 결과는 로컬 PostgreSQL 이력에 남습니다.
+
+기존 서버가 이전 JAR로 실행 중이면 종료 후 최신 코드로 다시 실행해야 새 API가 적용됩니다. 8080 포트에 서버를 중복 실행하지 마세요.
+
 ## 네트워크 장애 진단
 
 사이드바 **네트워크 진단**에서 backend가 실행되는 Windows PC의 IPv4 인터페이스·기본 게이트웨이·외부 TCP·DNS를 수동 검사합니다. 브라우저가 열린 다른 PC나 등록 장비 내부 설정을 진단하는 기능이 아닙니다.
@@ -201,6 +215,12 @@ npm.cmd run test:browser
 | GET | /api/local-network | Windows 인터페이스·주소·서브넷·게이트웨이·확인 시각 |
 | GET | /api/local-network/mode | 운영/테스트 수집 기능 구분 |
 | POST | /api/local-network/register | 확인한 현재 게이트웨이와 실행 PC를 실제 관제로 연결 |
+| GET | /api/discovery/scope | 현재 탐색 범위·승인 식별값·실행 제한 |
+| POST | /api/discovery/passive | 현재 범위 식별값으로 Windows 이웃 캐시 조회 |
+| POST | /api/discovery/active | 명시적 승인·범위 식별값·정확한 CIDR로 제한적 ICMP 탐색 |
+| GET | /api/discovery/sessions | 최근 탐색 30건. before 커서 지원 |
+| GET | /api/discovery/sessions/{id} | 진행률·전체 관측·종료 상태 |
+| POST | /api/discovery/sessions/{id}/cancel | 탐색 취소, 완료된 관측 보존 |
 
 에러는 timestamp, status, message, fieldErrors 구조로 응답합니다. 입력 오류 400, 미존재 장비 404, 중복 IP 409를 구분합니다.
 
@@ -222,6 +242,8 @@ npm.cmd run test:browser
 [다크 대시보드](docs/screenshots/dark-dashboard.png) · [모바일](docs/screenshots/dark-mobile.png) · [실제 Ping 상세](docs/screenshots/dark-ping-detail.png) · [장비 목록](docs/screenshots/dark-devices.png) · [Alerts](docs/screenshots/dark-alerts.png)
 
 2026-11-09 실제 관제 전환 검증: 프론트엔드 테스트 **30개**, 백엔드 테스트 **64개**, 기존 Chrome H2 **14개**·Diagnostics Mock **6개**·실제 관제 **5개**·데이터 신선도/서버 재연결 **2개** 흐름 통과. 빌드·린트·운영 JAR 검증 통과, JavaScript 예외 0건. 실제 공유기 Ping, PC 인터페이스·경로, PostgreSQL 저장, 서버 재시작 후 ID·이력 보존, 정리 후 Diagnostics를 확인했습니다. 실제 장애·DHCP 변경은 강제하지 않고 Mock으로 검증했습니다. 최신 내용은 [실제 로컬 관제 전환 기록](docs/LIVE_LOCAL_NETWORK.md)을 참고하세요.
+
+Network Discovery 검증: 백엔드 **94개**·bootJar, 프론트엔드 **38개**·빌드·ESLint, Chrome Mock **5개**·실제 이력 GET **2개** 흐름 통과. 실제 Windows 인터페이스·이웃 캐시 조회, PostgreSQL 저장, 검증 서버 재시작 후 관측 보존을 확인했으며 기존 Device를 등록·삭제하지 않았습니다. 실제 능동 LAN 탐색과 네트워크 장애 유발은 수행하지 않았습니다. 테스트·커밋·제한 사항은 [탐색 개발 기록](docs/NETWORK_DISCOVERY.md)에 정리했습니다.
 
 ## Git 작업 규칙
 
