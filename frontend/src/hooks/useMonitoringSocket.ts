@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Client } from '@stomp/stompjs'
 import type { DeviceMetricMessage, DeviceStatusMessage, MonitoringEventMessage, InventoryMessage, SocketConnectionStatus } from '../types/monitoring'
 import { isMetric, isStatus, isEvent, isInventory } from '../utils/monitoringData'
+import { isTraffic } from '../utils/traffic'
+import type { TrafficSample } from '../types/traffic'
 
 interface MonitoringSocketHandlers {
   onDeviceStatusMessage?: (message: DeviceStatusMessage) => void
   onDeviceMetricMessage?: (message: DeviceMetricMessage) => void
   onMonitoringEventMessage?: (message: MonitoringEventMessage) => void
   onInventoryMessage?: (message: InventoryMessage) => void
+  onTrafficMessage?: (message: TrafficSample) => void
   onConnected?: () => void
   onInvalidMessage?: () => void
   onMessage?: () => void
@@ -42,6 +45,7 @@ export const useMonitoringSocket = (handlers: MonitoringSocketHandlers) => {
       subscribe('/topic/metrics', isMetric, m => handlersRef.current.onDeviceMetricMessage?.(m))
       subscribe('/topic/events', isEvent, m => handlersRef.current.onMonitoringEventMessage?.(m))
       subscribe('/topic/inventory', isInventory, m => handlersRef.current.onInventoryMessage?.(m))
+      subscribe('/topic/traffic', isTraffic, m => handlersRef.current.onTrafficMessage?.(m))
       setConnectionStatus('CONNECTED')
       handlersRef.current.onConnected?.()
     }

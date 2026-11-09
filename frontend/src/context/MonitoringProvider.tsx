@@ -11,8 +11,15 @@ import { mergeMonitoringEvents } from '../utils/monitoringEventUtils'
 import { isMetric, isEvent, mergeMetrics } from '../utils/monitoringData'
 import { MonitoringContext } from './MonitoringContext'
 import { applyDeviceMetric, belongsToDevice } from '../utils/measurement'
+import { TrafficEvents } from './TrafficContext'
+import type { TrafficSample } from '../types/traffic'
 
 export function MonitoringProvider({ children }: { children: ReactNode }) {
+  const trafficListeners = useRef(new Set<(sample: TrafficSample) => void>())
+  const subscribeTraffic = useCallback((listener: (sample: TrafficSample) => void) => {
+    trafficListeners.current.add(listener)
+    return () => { trafficListeners.current.delete(listener) }
+  }, [])
   const [devices, setDevices] = useState<Device[]>([])
   const [histories, setHistories] = useState<Record<number, DeviceMetricMessage[]>>({})
   const [events, setEvents] = useState<MonitoringEventMessage[]>([])
@@ -78,6 +85,7 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const connectionStatus = useMonitoringSocket({
+    onTrafficMessage: message => trafficListeners.current.forEach(listener => listener(message)),
     onConnected: () => { setConnectionVersion(v => v + 1); void refresh() },
     onInventoryMessage: () => { setConnectionVersion(v => v + 1); void refresh() },
     onInvalidMessage: () => setInvalidMessages(n => n + 1),
@@ -105,5 +113,5 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
     now, lastMessageAt, lastSyncAt,
   }), [devices, histories, events, loading, error, connectionStatus, connectionVersion, invalidMessages, refresh, mergeHistory, now, lastMessageAt, lastSyncAt])
 
-  return <MonitoringContext.Provider value={value}>{children}</MonitoringContext.Provider>
+  return <TrafficEvents.Provider value={subscribeTraffic}><MonitoringContext.Provider value={value}>{children}</MonitoringContext.Provider></TrafficEvents.Provider>
 }

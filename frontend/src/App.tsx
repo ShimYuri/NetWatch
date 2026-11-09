@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { MonitoringProvider } from './context/MonitoringProvider'
+import { TrafficProvider } from './context/TrafficProvider'
 import './App.css'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
@@ -12,7 +13,7 @@ const DiscoveryPage = lazy(() => import('./pages/DiscoveryPage'))
 const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage'))
 
 function App() {
-  return <MonitoringProvider><Routes>
+  return <MonitoringProvider><TrafficProvider><Routes>
     <Route element={<AppLayout />}>
       <Route path="/" element={<DashboardPage />} />
       <Route path="/devices" element={<DevicesPage />} />
@@ -22,6 +23,6 @@ function App() {
       <Route path="/discovery" element={<DiscoveryPage />} />
       <Route path="*" element={<div className="empty-state"><h1>페이지를 찾을 수 없습니다</h1><Link className="button primary" to="/">대시보드로 이동</Link></div>} />
     </Route>
-  </Routes></MonitoringProvider>
+  </Routes></TrafficProvider></MonitoringProvider>
 }
 export default App

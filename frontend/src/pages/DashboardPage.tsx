@@ -13,6 +13,7 @@ import { formatNumber } from '../utils/format'
 import { NetworkTopology } from '../components/topology/NetworkTopology'
 import { DeviceInspector } from '../components/topology/DeviceInspector'
 import { NetworkAttention } from '../components/dashboard/NetworkAttention'
+import { TrafficPanel } from '../components/monitoring/TrafficPanel'
 import { DataFreshness } from '../components/monitoring/DataFreshness'
 
 // REST로 가져온 기존 이벤트와
@@ -61,6 +62,7 @@ export default function DashboardPage() {
     {loading ? <LoadingState /> : error && !devices.length ? <ErrorState message={error} onRetry={() => void refresh()} /> : <>
       <NetworkAttention onSelect={setSelectedId} />
       <div className="operations-workspace"><NetworkTopology devices={devices} histories={histories} selectedId={chartDevice?.id} onSelect={setSelectedId} connectionStatus={connectionStatus} /><DeviceInspector device={chartDevice} metric={latest} events={events} /></div>
+      <TrafficPanel />
       <section className="performance-section"><div className="section-heading"><div><span className="eyebrow">LIVE PERFORMANCE</span><h2>실시간 성능</h2></div>{chartDevice && <label className="device-select"><span className="sr-only">차트 장비 선택</span><select value={chartDevice.id} onChange={e => setSelectedId(Number(e.target.value))}>{devices.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}</div>
         {chartDevice ? <><div className="metric-strip"><div><SourceBadge source={chartDevice.collectionMode} /><span>{chartDevice.name}</span></div>{chartDevice.collectionMode !== 'SIMULATION' ? <><span>지연 <strong>{latest?.latencyMs === 0 ? '1 ms 미만' : formatNumber(latest?.latencyMs, ' ms')}</strong></span><span>손실 <strong>{formatNumber(latest?.packetLossPercent, '%')}</strong></span><DataFreshness metric={latest} /></> : <><span>CPU <strong>{formatNumber(latest?.cpuPercent, '%')}</strong></span><span>Memory <strong>{formatNumber(latest?.memoryPercent, '%')}</strong></span><span>In <strong>{formatNumber(latest?.networkInMbps, ' Mbps')}</strong></span><span>Out <strong>{formatNumber(latest?.networkOutMbps, ' Mbps')}</strong></span></>}</div><LiveMetricChart deviceName={chartDevice.name} metricHistory={history} collectionMode={chartDevice.collectionMode} /></> : <div className="panel"><EmptyState title="모니터링할 장비가 없습니다" description="소유·관리 장비를 등록하거나 실제 로컬 관제 대상을 연결하세요." /></div>}
       </section>
