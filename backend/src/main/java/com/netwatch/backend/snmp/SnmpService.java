@@ -59,6 +59,20 @@ public class SnmpService {
     return matches.size() == 1 ? matches.getFirst() : null;
   }
 
+  // 승인 당시 IP·프로필과 현재 장비를 함께 대조한다. 설정 변경은 새 승인으로 취급한다.
+  private boolean approved(Device d, Map.Entry<String, SnmpProperties.Profile> p, SnmpEnrollment e) {
+    return d != null
+        && d.getCollectionMode() == CollectionMode.PING
+        && d.isSnmpEnabled()
+        && e != null
+        && e.enabled
+        && p != null
+        && p.getValue().ready()
+        && Objects.equals(p.getKey(), e.profileId)
+        && Objects.equals(e.expectedIp, d.getIpAddress())
+        && Objects.equals(e.expectedIp, p.getValue().getExpectedIp());
+  }
+
   public View view(long id) {
     var d = device(id);
     var p = profile(id);
@@ -73,7 +87,7 @@ public class SnmpService {
     State state =
         !enabled
             ? State.NOT_CONFIGURED
-            : !ready
+            : !approved(d, p, e)
                     || !scope.fingerprint().equals(e.networkFingerprint)
                     || e.lastCheckedAt == null
                     || e.lastCheckedAt.isBefore(Instant.now().minusSeconds(30))
@@ -134,39 +148,27 @@ public class SnmpService {
       var d = device(id);
       var p = profile(id);
       var e = repository.findById(id).orElse(null);
-      if (e == null
-          || d.getCollectionMode() != CollectionMode.PING
-          || !e.enabled
-          || !d.isSnmpEnabled()
-          || p == null
-          || !p.getValue().ready()
-          || !p.getKey().equals(e.profileId)
-          || !p.getValue().getExpectedIp().equals(d.getIpAddress()))
+      if (!approved(d, p, e))
         throw problem(HttpStatus.CONFLICT, "유효한 장비별 수집 승인이 필요합니다.");
       var scope = DiscoveryScope.from(network.current());
       if (!scope.fingerprint().equals(e.networkFingerprint))
         throw problem(HttpStatus.CONFLICT, "네트워크 변경 후에는 다시 승인해야 합니다.");
       validateScope(scope, d.getIpAddress());
+      // GET/GETBULK마다 장비 변경·승인 취소·더 구체적인 VPN 경로까지 재확인한다.
+      Runnable guard = () -> {
+        var current = repository.findById(id).orElse(null);
+        var currentDevice = devices.findByIdAndDeletedFalse(id).orElse(null);
+        if (!approved(currentDevice, profile(id), current)
+            || !Objects.equals(current.approvedAt, e.approvedAt)
+            || !scope.fingerprint().equals(DiscoveryScope.from(network.current()).fingerprint()))
+          throw new IllegalStateException("APPROVAL_CHANGED");
+        validateScope(scope, e.expectedIp);
+      };
       Result result;
       try {
-        result =
-            reader.read(
-                p.getValue(),
-                () -> {
-                  var current = repository.findById(id).orElse(null);
-                  try {
-                    if (current == null
-                        || !current.enabled
-                        || !Objects.equals(current.approvedAt, e.approvedAt)
-                        || !routes.interfaceMatches(scope)
-                        || !scope
-                            .fingerprint()
-                            .equals(DiscoveryScope.from(network.current()).fingerprint()))
-                      throw new IllegalStateException();
-                  } catch (Exception ex) {
-                    throw new IllegalStateException("APPROVAL_CHANGED");
-                  }
-                });
+        result = reader.read(p.getValue(), guard);
+        // 마지막 응답 도중 승인이 취소된 경우에도 해당 결과를 저장하지 않는다.
+        guard.run();
       } catch (Exception ex) {
         if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
         result = new Result(State.STALE, null, null, List.of(), "COLLECTION_ERROR");
