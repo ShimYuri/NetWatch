@@ -13,6 +13,7 @@ import java.time.Instant;
 public class ConnectedCandidate {
   @Id @GeneratedValue(strategy=GenerationType.IDENTITY) Long id;
   @Version long version;
+  @Transient long discoveryCount;
   @Column(nullable=false, unique=true, length=64) String identityKey;
   @Column(nullable=false, length=64) String networkKey;
   @Column(nullable=false, length=20) String networkCidr;

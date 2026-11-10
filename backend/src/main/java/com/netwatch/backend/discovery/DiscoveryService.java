@@ -29,6 +29,7 @@ public class DiscoveryService {
   private final ScheduledExecutorService watchdog =
       Executors.newSingleThreadScheduledExecutor(r -> thread(r, "discovery-deadline"));
   private volatile Run current;
+  private boolean observing;
   private long lastStartedNanos;
   private volatile boolean closing;
 
@@ -95,7 +96,7 @@ public class DiscoveryService {
   public synchronized DiscoveryResponse start(
       Mode mode, String fingerprint, String cidr, boolean approved) {
     if (closing) throw problem(HttpStatus.SERVICE_UNAVAILABLE, "탐색 실행기가 종료 중입니다.");
-    if (current != null) throw problem(HttpStatus.CONFLICT, "이미 진행 중인 탐색이 있습니다.");
+    if (current != null || observing) throw problem(HttpStatus.CONFLICT, "이미 진행 중인 탐색이 있습니다.");
     int cooldown = mode == Mode.ACTIVE ? config.getCooldownMs() : 3000;
     if (lastStartedNanos != 0
         && System.nanoTime() - lastStartedNanos < TimeUnit.MILLISECONDS.toNanos(cooldown))
@@ -150,26 +151,9 @@ public class DiscoveryService {
       store.append(run.id, baselines(run));
       if (run.mode == Mode.PASSIVE) {
         store.message(run.id, "Windows 이웃 캐시를 조회하고 있습니다. 응답 검사를 전송하지 않습니다.");
-        var neighbors = reader.neighbors(run.scope);
+        var neighbors = neighborObservations(run.scope);
         check(run, deadline);
-        store.append(
-            run.id,
-            neighbors.stream()
-                .map(
-                    n ->
-                        new Observation(
-                            n.ipAddress(),
-                            n.macAddress(),
-                            null,
-                            DeviceType.UNKNOWN,
-                            Method.NEIGHBOR_CACHE,
-                            ResponseStatus.CACHE_ONLY,
-                            n.neighborState(),
-                            null,
-                            Instant.now(),
-                            "캐시 조회 시각입니다. 실제 마지막 통신 시각·현재 온라인 여부는 알 수 없습니다.",
-                            null))
-                .toList());
+        store.append(run.id, neighbors);
       } else scan(run, deadline);
       check(run, deadline);
     } catch (Stopped stopped) {
@@ -215,10 +199,12 @@ public class DiscoveryService {
     }
   }
 
-  private List<Observation> baselines(Run run) {
+  private List<Observation> baselines(Run run) { return baselines(run.scope); }
+
+  private List<Observation> baselines(DiscoveryScope scope) {
     return List.of(
         new Observation(
-            run.scope.network().ipv4(),
+            scope.network().ipv4(),
             null,
             "백엔드 실행 PC",
             DeviceType.COMPUTER,
@@ -226,11 +212,11 @@ public class DiscoveryService {
             ResponseStatus.LOCAL_OBSERVED,
             null,
             null,
-            run.scope.network().checkedAt(),
+            scope.network().checkedAt(),
             "실제 로컬 인터페이스 관측입니다. 자기 Ping은 보내지 않았습니다.",
             null),
         new Observation(
-            run.scope.network().gateway(),
+            scope.network().gateway(),
             null,
             "기본 게이트웨이",
             DeviceType.UNKNOWN,
@@ -238,9 +224,37 @@ public class DiscoveryService {
             ResponseStatus.UNTESTED,
             null,
             null,
-            run.scope.network().checkedAt(),
+            scope.network().checkedAt(),
             "기본 경로에 기록된 주소입니다. 이 행 자체는 응답 검사 결과가 아닙니다.",
             null));
+  }
+
+
+  private List<Observation> neighborObservations(DiscoveryScope scope) throws Exception {
+    return reader.neighbors(scope).stream().map(n -> new Observation(n.ipAddress(),n.macAddress(),null,
+        DeviceType.UNKNOWN,Method.NEIGHBOR_CACHE,ResponseStatus.CACHE_ONLY,n.neighborState(),null,
+        Instant.now(),"캐시 조회 시각이며 현재 접속 상태를 보장하지 않습니다.",null)).toList();
+  }
+
+  public record PassiveBatch(DiscoveryScope scope,List<Observation> observations) {}
+  public PassiveBatch readPassiveObservation(String fingerprint) throws Exception {
+    synchronized(this) {
+      if(closing || current!=null || observing) throw problem(HttpStatus.CONFLICT,"기존 탐색 또는 관측이 진행 중입니다.");
+      observing=true;
+    }
+    try {
+      var scope=scope();
+      if(!scope.passiveAllowed() || !scope.fingerprint().equals(fingerprint) || scope.network().prefixLength()<24)
+        throw problem(HttpStatus.CONFLICT,"승인한 개인 LAN 범위가 변경됐습니다.");
+      if(!reader.interfaceMatches(scope)) throw problem(HttpStatus.CONFLICT,"인터페이스가 변경됐습니다.");
+      DiscoveryRouteGuard.requireDefaultRoute(scope,reader.routes());
+      var rows=new ArrayList<Observation>(baselines(scope));
+      rows.addAll(neighborObservations(scope));
+      if(!reader.interfaceMatches(scope) || !scope.fingerprint().equals(scope().fingerprint()))
+        throw problem(HttpStatus.CONFLICT,"조회 중 네트워크가 변경됐습니다.");
+      DiscoveryRouteGuard.requireDefaultRoute(scope,reader.routes());
+      return new PassiveBatch(scope,rows);
+    } finally { synchronized(this){observing=false;} }
   }
 
   private void scan(Run run, long deadline) throws Exception {

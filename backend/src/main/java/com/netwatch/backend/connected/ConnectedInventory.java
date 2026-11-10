@@ -29,14 +29,19 @@ public class ConnectedInventory {
   private final LocalNetworkInventory network;
   private final DiscoveryRepository sessions;
   private final CommittedMessagePublisher publisher;
+  private final ObservationPolicyRepository policies;
+  private final ObservationProperties properties;
+  private final ConnectedErasureRepository erasures;
+  private final DiscoveredDeviceRepository sourceRows;
 
   public ConnectedInventory(ConnectedCandidateRepository candidates, ConnectedObservationRepository observations,
       ConnectedEventRepository events, ConnectedCatalogRepository catalog, DeviceRepository devices,
       DeviceService deviceService, DeviceMetricRepository metrics, LocalNetworkInventory network,
-      DiscoveryRepository sessions, CommittedMessagePublisher publisher) {
+      DiscoveryRepository sessions, CommittedMessagePublisher publisher, ObservationPolicyRepository policies, ObservationProperties properties, ConnectedErasureRepository erasures, DiscoveredDeviceRepository sourceRows) {
     this.candidates=candidates; this.observations=observations; this.events=events; this.catalog=catalog;
     this.devices=devices; this.deviceService=deviceService; this.metrics=metrics; this.network=network;
     this.sessions=sessions; this.publisher=publisher;
+    this.policies=policies; this.properties=properties; this.erasures=erasures; this.sourceRows=sourceRows;
   }
 
   @PostConstruct void initialize() {
@@ -58,10 +63,30 @@ public class ConnectedInventory {
   @Transactional
   public void ingest(DiscoveryResponse session) {
     var lock=catalog.lockCatalog().orElseThrow();
-    String key=networkKey(session);
     boolean any=false;
-    for (var o : session.candidates()) {
-      if (observations.existsBySourceObservationId(o.id()) || o.method()==Method.GATEWAY) continue;
+    for(var o:session.candidates()) {
+      if(o.id()<=Objects.requireNonNullElse(lock.ignoredDiscoveryThrough,0L) || observations.existsBySourceObservationId(o.id())) continue;
+      var sample=new Observation(o.ipAddress(),o.macAddress(),o.name(),o.type(),o.method(),o.responseStatus(),o.neighborState(),o.latencyMs(),o.lastObservedAt(),o.message(),o.errorCode());
+      any=record(networkKey(session),session.passiveCidr(),o.id(),session.id(),"DISCOVERY",sample) || any;
+    }
+    if(any) changed("DISCOVERY",null,lock);
+  }
+
+  @Transactional
+  public void ingestPassive(DiscoveryScope scope,List<Observation> rows) {
+    var lock=catalog.lockCatalog().orElseThrow();
+    boolean any=false;
+    for(var row:rows) any=record(networkKey(scope),scope.passiveCidr(),null,null,"AUTOMATIC_PASSIVE",row) || any;
+    if(any) changed("AUTOMATIC_OBSERVATION",null,lock);
+  }
+
+  private boolean record(String key,String cidr,Long sourceId,Long sessionId,String origin,Observation o) {
+    if(o.method()==Method.GATEWAY) return false;
+    // DB의 마이크로초 해상도로 정규화하여 같은 배치 재전송이 나노초 차이로 다시 집계되지 않게 한다.
+    var time=o.observedAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    String marker=ConnectedIdentity.candidate(key,o.ipAddress(),o.macAddress(),o.method()==Method.LOCAL_INTERFACE);
+    if(sourceId!=null && (erasures.findById(marker).filter(e->sourceId<=e.sourceThrough).isPresent()
+        || erasures.existsById(ConnectedIdentity.digest("SOURCE:"+sourceId)))) return false;
       boolean local=o.method()==Method.LOCAL_INTERFACE;
       boolean evidence=local || o.method()==Method.NEIGHBOR_CACHE || o.responseStatus()==ResponseStatus.RESPONDED;
       String identity=ConnectedIdentity.candidate(key, o.ipAddress(), o.macAddress(), local);
@@ -72,18 +97,19 @@ public class ConnectedInventory {
         var sameIp=candidates.findByNetworkKeyAndIpAddress(key, o.ipAddress());
         if (sameIp.size()==1) found=sameIp.getFirst();
       }
-      if (found==null && !evidence) continue; // /24 전체의 미응답 주소를 장비로 생성하지 않는다.
+      if (found==null && !evidence) return false; // /24 전체의 미응답 주소를 장비로 생성하지 않는다.
       boolean created=found==null;
       var c=created ? new ConnectedCandidate() : found;
       if (created) {
-        c.identityKey=identity; c.networkKey=key; c.networkCidr=session.passiveCidr();
+        c.identityKey=identity; c.networkKey=key; c.networkCidr=cidr;
         c.ipAddress=o.ipAddress(); c.macAddress=o.macAddress(); c.local=local;
-        c.firstSeenAt=o.lastObservedAt(); c.lastSeenAt=o.lastObservedAt();
+        c.firstSeenAt=time; c.lastSeenAt=time;
         c.lastMethod=o.method(); c.observedName=local ? "NetWatch 실행 PC" : null;
         candidates.saveAndFlush(c);
         if (!local) events.save(new ConnectedCandidateEvent(c));
       }
-      var time=o.lastObservedAt();
+      var previous="AUTOMATIC_PASSIVE".equals(origin) ? observations.findTopByCandidate_IdAndSourceOrderByObservedAtDescIdDesc(c.id,origin).orElse(null) : null;
+      if(previous!=null && !time.isAfter(previous.lastObservedAt==null ? previous.observedAt : previous.lastObservedAt)) return false;
       if (evidence) {
         if (time.isBefore(c.firstSeenAt)) c.firstSeenAt=time;
         if (!time.isBefore(c.lastSeenAt)) {
@@ -96,14 +122,29 @@ public class ConnectedInventory {
       }
       if (o.responseStatus()==ResponseStatus.RESPONDED && (c.lastRespondedAt==null || time.isAfter(c.lastRespondedAt)))
         c.lastRespondedAt=time;
-      var h=new ConnectedObservation();
-      h.sourceObservationId=o.id(); h.sessionId=session.id(); h.candidate=c;
-      h.ipAddress=o.ipAddress(); h.macAddress=o.macAddress(); h.method=o.method();
-      h.responseStatus=o.responseStatus(); h.neighborState=o.neighborState();
-      h.observedAt=time; h.latencyMs=o.latencyMs(); h.errorCode=o.errorCode();
-      observations.save(h); any=true;
-    }
-    if (any) changed("DISCOVERY", null, lock);
+
+      // 불변 캐시 상태는 새 행을 쌓지 않고 관측 구간과 횟수만 갱신한다.
+      if(previous!=null && Objects.equals(previous.ipAddress,o.ipAddress()) && Objects.equals(previous.macAddress,o.macAddress())
+          && previous.method==o.method() && previous.responseStatus==o.responseStatus()
+          && Objects.equals(previous.neighborState,o.neighborState()) && Objects.equals(previous.errorCode,o.errorCode())) {
+        previous.lastObservedAt=time;
+        previous.occurrences=Objects.requireNonNullElse(previous.occurrences,1L)+1;
+      } else {
+        var h=new ConnectedObservation();
+        h.sourceObservationId=sourceId; h.sessionId=sessionId; h.candidate=c; h.source=origin;
+        h.ipAddress=o.ipAddress(); h.macAddress=o.macAddress(); h.method=o.method(); h.responseStatus=o.responseStatus();
+        h.neighborState=o.neighborState(); h.observedAt=time; h.lastObservedAt=time; h.latencyMs=o.latencyMs(); h.errorCode=o.errorCode();
+        observations.save(h);
+      }
+      return true;
+  }
+
+  @Transactional public void notifyPolicy(){ changed("OBSERVATION_POLICY",null,catalog.lockCatalog().orElseThrow()); }
+
+  private void attachCounts(List<ConnectedCandidate> rows) {
+    var totals=new HashMap<Long,Long>();
+    observations.totals(List.of(Method.LOCAL_INTERFACE,Method.NEIGHBOR_CACHE),ResponseStatus.RESPONDED).forEach(t->totals.put(t.getCandidateId(),t.getTimes()));
+    rows.forEach(c->c.discoveryCount=totals.getOrDefault(c.id,0L));
   }
 
   @Transactional(readOnly=true)
@@ -111,6 +152,7 @@ public class ConnectedInventory {
     var scope=DiscoveryScope.from(network.current());
     String key=networkKey(scope);
     var stored=candidates.findTop1000ByOrderByLastSeenAtDescIdDesc();
+    attachCounts(stored);
     var active=devices.findAllByDeletedFalseOrderByIdAsc();
     var latest=metrics.findLatestForActiveDevices();
     var last=sessions.findTopByGatewayAndPassiveCidrAndInterfaceNameOrderByIdDesc(
@@ -126,7 +168,8 @@ public class ConnectedInventory {
     return new Snapshot(catalog.findById(1L).orElseThrow().revision, now, key, scope.passiveCidr(),
         scope.passiveAllowed(), candidates.count(), candidates.count()>stored.size(),
         lastScan==null ? null : lastScan.startedAt(), lastScan==null ? null : lastScan.state().name(), summary, rows,
-        events.recent(key, PageRequest.of(0,50)).stream().map(ConnectedCandidateEvent::response).toList());
+        events.recent(key, PageRequest.of(0,50)).stream().map(ConnectedCandidateEvent::response).toList(),
+        ObservationPolicyView.from(policies.findById(1L).orElse(null),scope,properties));
   }
 
   private Row row(ConnectedCandidate c, DiscoveryScope scope, String key, Instant now,
@@ -160,12 +203,13 @@ public class ConnectedInventory {
         c.userType!=DeviceType.UNKNOWN ? "USER" : c.local ? "LOCAL_INTERFACE" : "UNKNOWN",
         c.connectionType,c.connectionType==Connection.UNKNOWN ? "UNKNOWN" : "USER",c.notes,c.confirmed,
         c.firstSeenAt,seen,responded,checked,source,ping,c.lastMethod,c.neighborState,status,same,
-        d==null ? null : d.getId(),d==null ? "NONE" : "SAME_IP",!c.local);
+        d==null ? null : d.getId(),d==null ? "NONE" : "SAME_IP",!c.local,c.discoveryCount);
   }
 
   @Transactional(readOnly=true)
   public Detail detail(long id) {
     var c=candidates.findById(id).orElseThrow(ConnectedInventory::notFound);
+    attachCounts(List.of(c));
     // 상세도 목록과 동일한 상태 계산을 사용한다.
     var view=snapshot().devices().stream().filter(r->r.id()==id).findFirst().orElseGet(() -> {
       var scope=DiscoveryScope.from(network.current());
@@ -175,7 +219,7 @@ public class ConnectedInventory {
         .filter(x->!x.id.equals(c.id) && x.networkKey.equals(c.networkKey)
             && (x.ipAddress.equals(c.ipAddress) || c.macAddress!=null && c.macAddress.equals(x.macAddress)))
         .limit(20).map(x->x.id).toList();
-    return new Detail(view,observations.findTop100ByCandidate_IdOrderByObservedAtDescIdDesc(id).stream().map(ConnectedObservation::response).toList(),related);
+    return new Detail(view,observations.findTop100ByCandidate_IdOrderByObservedAtDescIdDesc(id).stream().map(ConnectedObservation::response).toList(),related,observations.addresses(id).stream().map(a->new Address(a.getIpAddress(),a.getMacAddress(),a.getFirstSeenAt(),a.getLastSeenAt(),a.getObservations())).toList());
   }
 
   @Transactional
@@ -207,5 +251,34 @@ public class ConnectedInventory {
     changed("REGISTERED",id,lock);
     return result;
   }
+
+  @Transactional(readOnly=true)
+  public DeletionPreview deletionPreview(){return new DeletionPreview(catalog.findById(1L).orElseThrow().revision,candidates.count(),observations.count(),events.count());}
+
+  @Transactional
+  public void deleteRecord(long id,long version,boolean approved) {
+    var lock=catalog.lockCatalog().orElseThrow();
+    var c=candidates.locked(id).orElseThrow(ConnectedInventory::notFound);
+    if(!approved || c.version!=version) throw new ResponseStatusException(HttpStatus.CONFLICT,"삭제할 최신 기록을 다시 확인하세요.");
+    erasures.save(new ConnectedErasure(c.identityKey,sourceRows.highestId()));
+    for(var sourceId:observations.sourceIds(id))
+      erasures.save(new ConnectedErasure(ConnectedIdentity.digest("SOURCE:"+sourceId),sourceId));
+    policies.findById(1L).ifPresent(p->p.grantId=UUID.randomUUID().toString());
+    observations.erase(id); events.erase(id); candidates.delete(c); candidates.flush();
+    changed("DELETED",id,lock);
+  }
+
+  @Transactional
+  public void resetHistory(long revision,boolean approved,String confirmation) {
+    var lock=catalog.lockCatalog().orElseThrow();
+    if(!approved || lock.revision!=revision || !"전체 관측 기록 초기화".equals(confirmation))
+      throw new ResponseStatusException(HttpStatus.CONFLICT,"최신 삭제 범위와 확인 문구를 다시 확인하세요.");
+    // 관제 Device·Ping·트래픽·Discovery 원본은 보존한다. 자동 관측의 진행 결과도 재사용하지 않는다.
+    policies.findById(1L).ifPresent(p->{p.enabled=false; p.grantId=UUID.randomUUID().toString();});
+    lock.ignoredDiscoveryThrough=sourceRows.highestId();
+    observations.deleteAllInBatch(); events.deleteAllInBatch(); candidates.deleteAllInBatch(); erasures.deleteAllInBatch();
+    changed("RESET",null,lock);
+  }
+
   private static ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND,"발견 장비 후보를 찾을 수 없습니다."); }
 }
