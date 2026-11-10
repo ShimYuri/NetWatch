@@ -9,6 +9,7 @@ import { getApiError } from '../../api/client'
 import { useMonitoring } from '../../context/MonitoringContext'
 import type { SnmpView } from '../../types/traffic'
 import { formatDate } from '../../utils/format'
+import { mergeSnmpView, snmpApprovalKey } from '../../utils/snmp'
 import './traffic.css'
 const labels = {
   NOT_CONFIGURED: '미설정 · 요청 없음',
@@ -26,6 +27,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(0)
   const request = useRef<AbortController | null>(null)
+  const approvalKey = view ? snmpApprovalKey(view) : null
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
     const controller = new AbortController()
@@ -34,9 +36,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
       try {
         const incoming = await getSnmp(deviceId, controller.signal)
         if (!controller.signal.aborted) {
-          setView((current) =>
-            current && current.version > incoming.version ? current : incoming,
-          )
+          setView((current) => mergeSnmpView(current, incoming))
           setError(null)
         }
       } catch (cause) {
@@ -56,7 +56,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
     if (
       !view ||
       busy ||
-      (kind === 'enable' && approval !== view.networkFingerprint)
+      (kind === 'enable' && approval !== approvalKey)
     )
       return
     const controller = new AbortController()
@@ -70,7 +70,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
             ? await testSnmp(deviceId, controller.signal)
             : await disableSnmp(deviceId, controller.signal)
       if (!controller.signal.aborted) {
-        setView(result)
+        setView((current) => mergeSnmpView(current, result))
         setApproval(null)
         setError(null)
         await refresh()
@@ -109,6 +109,10 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
         {view && (
           <>
             <dl className="snmp-facts">
+              <div>
+                <dt>승인 대상 IP</dt>
+                <dd>{view.expectedIp}</dd>
+              </div>
               <div>
                 <dt>서버 프로필</dt>
                 <dd>{view.profileId ?? '미설정'}</dd>
@@ -154,11 +158,11 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
               <label className="snmp-consent">
                 <input
                   type="checkbox"
-                  checked={approval === view.networkFingerprint}
+                  checked={approval === approvalKey}
                   disabled={busy}
                   onChange={(e) =>
                     setApproval(
-                      e.target.checked ? view.networkFingerprint : null,
+                      e.target.checked ? approvalKey : null,
                     )
                   }
                 />
@@ -175,7 +179,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
                 disabled={
                   busy ||
                   !view.configurationReady ||
-                  approval !== view.networkFingerprint
+                  approval !== approvalKey
                 }
                 onClick={() => void action('enable')}
               >

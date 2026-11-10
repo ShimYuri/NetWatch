@@ -115,7 +115,7 @@ export async function runTrafficChecks(qa) {
       if (path.endsWith('/enable')) {
         assert.deepEqual(JSON.parse(request.postData), {
           approved: true,
-          profileId: 'test-profile',
+          profileId: 'updated-profile',
           expectedIp: router.ipAddress,
           fingerprint: view.networkFingerprint,
         })
@@ -232,6 +232,17 @@ export async function runTrafficChecks(qa) {
     true,
   )
   await evaluate("document.querySelector('.snmp-consent input').click()")
+  // 같은 LAN에서 대상 IP와 프로필만 바뀌어도 이전 체크 상태를 재사용하지 않는다.
+  view = { ...view, version: 1, expectedIp: '192.168.50.3', profileId: 'updated-profile' }
+  router.ipAddress = view.expectedIp
+  await waitFor(
+    "document.querySelector('.snmp-facts')?.textContent.includes('updated-profile') && !document.querySelector('.snmp-consent input').checked && document.querySelector('.snmp-actions .primary').disabled",
+    'IP·프로필 변경 시 기존 동의 해제',
+    12000,
+  )
+  await clickText('승인 후 연결 테스트·수집')
+  assert.equal(enablePosts, 0, '이전 대상의 동의로는 요청하지 않음')
+  await evaluate("document.querySelector('.snmp-consent input').click()")
   await clickText('승인 후 연결 테스트·수집')
   await waitFor(
     "document.querySelector('.snmp-panel')?.textContent.includes('SNMP 응답 확인')",
@@ -262,7 +273,7 @@ export async function runTrafficChecks(qa) {
     '수집 승인 해제',
   )
   checks.push(
-    'SNMP 기본 요청 없음 · 명시적 승인 · 인터페이스 상세 · 인증 실패/Ping 분리 · 중지',
+    'SNMP 기본 요청 없음 · IP/프로필 변경 시 재동의 · 인터페이스 상세 · 인증 실패/Ping 분리 · 중지',
   )
   await navigate('/devices/701')
   await waitFor(
