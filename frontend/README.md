@@ -268,4 +268,6 @@ Network Discovery 검증: 백엔드 **94개**·bootJar, 프론트엔드 **38개*
 
 ## Git 작업 규칙
 
+연결 장비 누적 이력 고도화: 백엔드 **155개**, 프론트엔드 **60개**, 빌드·ESLint·Chrome Mock/실측 조회를 검증했습니다. 기존 Discovery를 재사용한 2분 수동형 관측, 전체/최근 응답/과거/새 후보 탭, 기록 삭제 확인을 추가했습니다. 실제 검증 결과와 정확성 한계는 [관측 이력 개발 기록](docs/DEVICE_OBSERVATION_HISTORY.md)에 정리했습니다.
+
 루트 [AGENTS.md](../AGENTS.md)에 기능별 테스트·커밋, 영문 타입과 한글 설명의 Conventional Commits, 사용자 변경 보호, 민감정보 제외와 원격 작업 승인 규칙을 기록했습니다. [커밋별 변경과 검증 내역](docs/COMMIT_HISTORY.md)에서 이번 정리를 확인할 수 있습니다. DashboardPage의 기존 사용자 함수 분리 변경은 미커밋 상태로 보존했습니다.

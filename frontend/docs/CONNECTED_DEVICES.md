@@ -1,5 +1,7 @@
 # Connected Devices 개발 및 검증 기록
 
+누적 횟수·2분 자동 수동형 관측·이력 탭·삭제 보호의 최신 동작은 [연결 장비 누적 관측 이력](DEVICE_OBSERVATION_HISTORY.md)을 참고한다. 아래 내용은 최초 Connected Devices 개발 시점의 기록이다.
+
 브랜치: `feat/connected-devices` · 검증일: 2026-11-10 (한국 시간)
 
 ## 기능과 사용 방법
