@@ -1,8 +1,25 @@
 import { api } from './client'
-import type { ConnectedUpdate } from '../types/connected'
-import { parseConnectedDetail, parseConnectedSnapshot } from '../utils/connected'
+import type { ConnectedUpdate, DeletionPreview } from '../types/connected'
+import { isObservationPolicy, parseConnectedDetail, parseConnectedSnapshot } from '../utils/connected'
 export async function getConnected(signal: AbortSignal) {
   return parseConnectedSnapshot((await api.get<unknown>('/connected-devices', { signal })).data)
+}
+export async function setObservationPolicy(fingerprint: string | null, signal: AbortSignal) {
+  const response = fingerprint === null ? await api.delete<unknown>('/connected-devices/observation-policy', { signal })
+    : await api.post<unknown>('/connected-devices/observation-policy', { approved: true, fingerprint }, { signal })
+  if (!isObservationPolicy(response.data)) throw new Error('자동 관측 설정 응답 오류')
+  return response.data
+}
+export async function getDeletionPreview(signal: AbortSignal) {
+  const data = (await api.get<DeletionPreview>('/connected-devices/deletion-preview', { signal })).data
+  if (!data || !['revision','candidates','observationRows','events'].every(k => Number.isSafeInteger(data[k as keyof DeletionPreview]) && data[k as keyof DeletionPreview] >= 0)) throw new Error('삭제 범위 응답 오류')
+  return data
+}
+export async function deleteObservationRecord(id: number, version: number, signal: AbortSignal) {
+  await api.delete(`/connected-devices/${id}`, { signal, data: { approved: true, version } })
+}
+export async function resetObservationHistory(revision: number, confirmation: string, signal: AbortSignal) {
+  await api.delete('/connected-devices/history', { signal, data: { approved: true, revision, confirmation } })
 }
 export async function getConnectedDetail(id: number, signal: AbortSignal) {
   return parseConnectedDetail((await api.get<unknown>(`/connected-devices/${id}`, { signal })).data)

@@ -73,7 +73,30 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; window.__qaMetrics = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this); this.addEventListener('message', event => { const frame = String(event.data); if (frame.includes('destination:/topic/metrics')) { try { window.__qaMetrics.push(JSON.parse(frame.substring(frame.indexOf(String.fromCharCode(10,10))+2).split(String.fromCharCode(0))[0])); window.__qaMetrics = window.__qaMetrics.slice(-60) } catch {} } }) } };` })
-  if (process.argv.includes('--connected-live')) {
+  if (process.argv.includes('--history-live')) {
+    // 실측 검증에서는 삭제·설정 변경·능동 탐색 없이 저장된 이력만 읽는다.
+    const stored = await (await fetch(`${appUrl}/api/connected-devices`)).json()
+    await navigate('/connected-devices')
+    await waitFor(`document.querySelectorAll('.connected-table tbody tr').length === ${stored.devices.length}`, '실제 전체 누적 기록과 목록 일치')
+    assert.equal(await evaluate("document.querySelectorAll('.observation-tabs [role=tab]').length"), 4)
+    assert.ok(await evaluate("document.querySelector('.observation-automatic').textContent.includes('2분 간격')"))
+    const pc = stored.devices.find(d => d.discoveryMethod === 'LOCAL_INTERFACE')
+    assert.ok(pc)
+    await evaluate(`document.querySelector('[aria-label="${pc.ipAddress} 장비 상세 열기"]').click()`)
+    await waitFor("document.querySelector('.connected-detail')?.textContent.includes('누적 발견 횟수')", '실제 누적 횟수와 상세 이력')
+    await waitFor("document.querySelector('.connected-detail')?.textContent.includes('백엔드 자동 수동형 관측')", '실제 자동 관측 구간')
+    await screenshot('observation-history-live-desktop.png')
+    await navigate('/alerts')
+    await waitFor("document.querySelector('[aria-label=\"발견 후보 알림 연동\"]')", '실제 후보 알림 연동')
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+    await navigate('/connected-devices')
+    await waitFor("document.querySelectorAll('.observation-tabs [role=tab]').length===4", '모바일 관측 탭')
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+    await screenshot('observation-history-live-mobile.png')
+    assert.deepEqual(errors, [])
+    checks.push('실측 누적 기록 · 자동 수동형 구간 · 기존 알림 연동 · 390px 화면 · 변경 요청 없음')
+    console.log(JSON.stringify({ checks, screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--connected-live')) {
     // 실제 환경에서는 GET과 사용자가 실행하는 수동 Neighbor 조회만 확인한다. 능동 탐색·수정·등록 없음.
     const before = await (await fetch(`${appUrl}/api/connected-devices`)).json()
     await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__connectedFrames=[];const Base=window.WebSocket;window.WebSocket=class extends Base{constructor(...a){super(...a);this.addEventListener('message',e=>{const frame=String(e.data);if(frame.includes('destination:/topic/connected-devices'))window.__connectedFrames.push(frame)})}}` })

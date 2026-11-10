@@ -1,4 +1,12 @@
 .connected-page { min-width: 0; }
+.observation-automatic { margin: 24px 0; }
+.observation-automatic .connected-check { margin: 18px 0; }
+.observation-tools { padding: 16px 0; color: var(--text-secondary); font-size: 12px; line-height: 1.9; }
+.observation-tools summary { cursor: pointer; color: var(--text-primary); }
+.observation-tools .connected-toolbar { margin: 15px 0; }
+.observation-tabs { flex-wrap: wrap; }
+.modal .connected-check { margin-top: 18px; }
+.modal .connected-check input { width: auto; }
 .connected-scope-note { line-height: 1.9; }
 .connected-summary-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; margin: 22px 0; }
 .connected-summary-grid .summary-card { min-width: 0; }

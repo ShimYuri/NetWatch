@@ -13,7 +13,7 @@ export interface ConnectedDevice {
   responseSource: 'DISCOVERY' | 'PING_MONITORING'; pingStatus: DiscoveryResponseStatus
   discoveryMethod: DiscoveryMethod; neighborState: string | null
   status: ConnectedStatus; currentNetwork: boolean; monitoredDeviceId: number | null
-  registrationState: 'SAME_IP' | 'NONE'; identityUncertain: boolean
+  registrationState: 'SAME_IP' | 'NONE'; identityUncertain: boolean; discoveryCount: number
 }
 export interface ConnectedEvent { id: number; candidateId: number; ipAddress: string; createdAt: string; message: string }
 export interface ConnectedSnapshot {
@@ -22,13 +22,22 @@ export interface ConnectedSnapshot {
   lastScanAt: string | null; lastScanState: string | null
   summary: { discovered: number; responding: number; observed: number; newCandidates: number; monitored: number }
   devices: ConnectedDevice[]; events: ConnectedEvent[]
+  automaticObservation: ObservationPolicy
+}
+export interface ObservationPolicy {
+  enabled: boolean; eligible: boolean; scopeAllowed: boolean; status: 'NOT_APPROVED' | 'SUSPENDED' | 'ERROR' | 'READY'
+  currentFingerprint: string; currentCidr: string | null; approvedCidr: string | null; intervalSeconds: number
+  approvedAt: string | null; lastAttemptAt: string | null; lastSuccessAt: string | null; lastError: string | null
 }
 export interface ConnectedEvidence {
-  id: number; sessionId: number; ipAddress: string; macAddress: string | null
+  id: number; sessionId: number | null; ipAddress: string; macAddress: string | null
   method: DiscoveryMethod; responseStatus: DiscoveryResponseStatus; neighborState: string | null
   observedAt: string; latencyMs: number | null; errorCode: string | null
+  source: 'DISCOVERY' | 'AUTOMATIC_PASSIVE'; lastObservedAt: string; occurrences: number
 }
-export interface ConnectedDetail { device: ConnectedDevice; history: ConnectedEvidence[]; possibleRelatedIds: number[] }
+export interface ConnectedAddress { ipAddress: string; macAddress: string | null; firstSeenAt: string; lastSeenAt: string; observations: number }
+export interface ConnectedDetail { device: ConnectedDevice; history: ConnectedEvidence[]; possibleRelatedIds: number[]; addressHistory: ConnectedAddress[] }
+export interface DeletionPreview { revision: number; candidates: number; observationRows: number; events: number }
 export interface ConnectedChange {
   type: 'CONNECTED_DEVICES_CHANGED'; reason: string; candidateId: number | null; revision: number; occurredAt: string
 }

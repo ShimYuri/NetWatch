@@ -1,4 +1,4 @@
-import type { ConnectedChange, ConnectedDevice, ConnectedDetail, ConnectedSnapshot } from '../types/connected.ts'
+import type { ConnectedChange, ConnectedDevice, ConnectedDetail, ConnectedSnapshot, ObservationPolicy } from '../types/connected.ts'
 import { isIPv4 } from './deviceValidation.ts'
 import { discoveryMethodLabel, discoveryResponseLabel, discoveryStateLabel } from './discovery.ts'
 export const connectedStatusLabel = {
@@ -15,7 +15,7 @@ const nullableDate = (v: unknown) => v === null || date(v)
 const ip = (v: unknown) => typeof v === 'string' && isIPv4(v)
 const mac = (v: unknown) => v === null || typeof v === 'string' && /^(?:[0-9A-F]{2}-){5}[0-9A-F]{2}$/.test(v)
 export function isConnectedDevice(v: unknown): v is ConnectedDevice {
-  return record(v) && id(v.id) && integer(v.version) && ip(v.ipAddress) && mac(v.macAddress)
+  return record(v) && id(v.id) && integer(v.version) && integer(v.discoveryCount) && ip(v.ipAddress) && mac(v.macAddress)
     && ['networkKey', 'networkCidr', 'notes'].every(k => text(v[k]))
     && ['hostname', 'userName', 'observedName', 'neighborState'].every(k => nullableText(v[k]))
     && ['ROUTER','SWITCH','SERVER','COMPUTER','UNKNOWN'].includes(String(v.deviceType))
@@ -36,6 +36,7 @@ export function parseConnectedSnapshot(v: unknown): ConnectedSnapshot {
     || !nullableText(v.networkCidr) || typeof v.scopeAvailable !== 'boolean' || !integer(v.totalStored)
     || typeof v.truncated !== 'boolean' || !nullableDate(v.lastScanAt)
     || !(v.lastScanState === null || Object.hasOwn(discoveryStateLabel, String(v.lastScanState)))
+    || !isObservationPolicy(v.automaticObservation)
     || !record(v.summary) || !['discovered','responding','observed','newCandidates','monitored'].every(k => integer((v.summary as Record<string, unknown>)[k]))
     || !Array.isArray(v.devices) || v.devices.length > 1000 || !v.devices.every(isConnectedDevice)
     || new Set(v.devices.map(r => r.id)).size !== v.devices.length
@@ -45,16 +46,34 @@ export function parseConnectedSnapshot(v: unknown): ConnectedSnapshot {
 }
 export function parseConnectedDetail(v: unknown): ConnectedDetail {
   if (!record(v) || !isConnectedDevice(v.device) || !Array.isArray(v.history) || v.history.length > 100
-    || !v.history.every(h => record(h) && id(h.id) && id(h.sessionId) && ip(h.ipAddress) && mac(h.macAddress)
+    || !v.history.every(h => record(h) && id(h.id) && (h.sessionId === null || id(h.sessionId)) && ip(h.ipAddress) && mac(h.macAddress)
       && Object.hasOwn(discoveryMethodLabel, String(h.method)) && Object.hasOwn(discoveryResponseLabel, String(h.responseStatus))
-      && nullableText(h.neighborState) && nullableText(h.errorCode) && date(h.observedAt) && (h.latencyMs === null || integer(h.latencyMs)))
+      && nullableText(h.neighborState) && nullableText(h.errorCode) && date(h.observedAt) && date(h.lastObservedAt) && id(h.occurrences)
+      && ['DISCOVERY','AUTOMATIC_PASSIVE'].includes(String(h.source)) && (h.source !== 'DISCOVERY' || id(h.sessionId))
+      && (h.latencyMs === null || integer(h.latencyMs)))
+    || !Array.isArray(v.addressHistory) || !v.addressHistory.every(a => record(a) && ip(a.ipAddress) && mac(a.macAddress) && date(a.firstSeenAt) && date(a.lastSeenAt) && id(a.observations))
     || !Array.isArray(v.possibleRelatedIds) || v.possibleRelatedIds.length > 20 || !v.possibleRelatedIds.every(id))
     throw new Error('발견 장비 상세 응답 형식이 올바르지 않습니다.')
   return v as unknown as ConnectedDetail
 }
 export function isConnectedChange(v: unknown): v is ConnectedChange {
-  return record(v) && v.type === 'CONNECTED_DEVICES_CHANGED' && ['DISCOVERY','DISCOVERY_FINISHED','UPDATED','REGISTERED','PING'].includes(String(v.reason))
+  return record(v) && v.type === 'CONNECTED_DEVICES_CHANGED' && ['DISCOVERY','DISCOVERY_FINISHED','UPDATED','REGISTERED','PING','AUTOMATIC_OBSERVATION','OBSERVATION_POLICY','DELETED','RESET'].includes(String(v.reason))
     && (v.candidateId === null || id(v.candidateId)) && integer(v.revision) && date(v.occurredAt)
+}
+export function isObservationPolicy(v: unknown): v is ObservationPolicy {
+  return record(v) && ['enabled','eligible','scopeAllowed'].every(k => typeof v[k] === 'boolean')
+    && ['NOT_APPROVED','SUSPENDED','ERROR','READY'].includes(String(v.status)) && text(v.currentFingerprint)
+    && nullableText(v.currentCidr) && nullableText(v.approvedCidr) && integer(v.intervalSeconds) && Number(v.intervalSeconds) >= 30
+    && ['approvedAt','lastAttemptAt','lastSuccessAt'].every(k => nullableDate(v[k])) && nullableText(v.lastError)
+}
+export type ObservationTab = 'all' | 'responding' | 'past' | 'new'
+export const observationTabs: Record<ObservationTab, string> = { all: '전체 기록', responding: '최근 응답', past: '과거 관측', new: '새로 발견한 장비' }
+export function filterObservationTab(rows: ConnectedDevice[], tab: ObservationTab, now: number) {
+  // 캐시만 있으면 최근 응답 탭에 넣지 않는다. 장비 연결 상태 대신 관측 시각과 실제 응답 근거를 쓴다.
+  return rows.filter(r => tab === 'all'
+    || tab === 'responding' && r.status === 'RESPONDING' && r.pingStatus === 'RESPONDED' && r.lastRespondedAt !== null && now - Date.parse(r.lastRespondedAt) <= 120000 && Date.parse(r.lastRespondedAt) <= now + 5000
+    || tab === 'past' && (!r.currentNetwork || now - Date.parse(r.lastSeenAt) > 900000)
+    || tab === 'new' && r.identityUncertain && !r.confirmed && now - Date.parse(r.firstSeenAt) <= 86400000)
 }
 export function mergeConnectedSnapshot(current: ConnectedSnapshot | null, incoming: ConnectedSnapshot) {
   // 저장 버전과 조회 시각을 모두 비교해 역순 응답이 이름·상태를 되돌리지 않도록 한다.

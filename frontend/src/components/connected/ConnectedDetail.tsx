@@ -4,7 +4,7 @@ import { getConnectedDetail, registerConnected, updateConnected } from '../../ap
 import { getApiError } from '../../api/client'
 import { useConnected } from '../../context/ConnectedContext'
 import { useMonitoring } from '../../context/MonitoringContext'
-import type { ConnectedDetail as Detail, ConnectedUpdate, ConnectionType } from '../../types/connected'
+import type { ConnectedDetail as Detail, ConnectedDevice, ConnectedUpdate, ConnectionType } from '../../types/connected'
 import type { DeviceType } from '../../types/device'
 import { connectedName, connectedStatusLabel } from '../../utils/connected'
 import { discoveryMethodLabel, discoveryResponseLabel } from '../../utils/discovery'
@@ -12,7 +12,7 @@ import { formatDate, typeLabel } from '../../utils/format'
 import { ErrorState, LoadingState } from '../ui/PageState'
 import { Icon } from '../ui/Icon'
 
-export function ConnectedDetail({ id, onClose }: { id: number; onClose: () => void }) {
+export function ConnectedDetail({ id, onClose, onDelete }: { id: number; onClose: () => void; onDelete: (device: ConnectedDevice) => void }) {
   const { snapshot, refresh } = useConnected()
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -29,13 +29,15 @@ export function ConnectedDetail({ id, onClose }: { id: number; onClose: () => vo
       <dl className="connected-facts">{[
         ['IP 주소',detail.device.ipAddress],['MAC 주소',detail.device.macAddress ?? '알 수 없음'],['호스트명',detail.device.hostname ?? '알 수 없음'],['제조사','알 수 없음'],
         ['최초 발견',formatDate(detail.device.firstSeenAt)],['마지막 발견',formatDate(detail.device.lastSeenAt)],['마지막 응답',formatDate(detail.device.lastRespondedAt)],['마지막 응답 검사',formatDate(detail.device.lastCheckedAt)],
-        ['확인 방법',discoveryMethodLabel[detail.device.discoveryMethod]],['Ping 검사',discoveryResponseLabel[detail.device.pingStatus]],
+        ['누적 발견 횟수',`${detail.device.discoveryCount}회 · 유효 관측 기준`],['확인 방법',discoveryMethodLabel[detail.device.discoveryMethod]],['Ping 검사',discoveryResponseLabel[detail.device.pingStatus]],
         ['관제 연결',detail.device.monitoredDeviceId ? '같은 IP의 관제 대상 · 기기 동일성 미확정' : '관제 미등록'],
       ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <p className="connected-hint">응답은 IP 통신 확인입니다. 유선·Wi-Fi 방식이나 동일 기기를 확정하지 않습니다. 연결 방식과 유형은 사용자 지정 정보로 표시됩니다.</p>
       {detail.possibleRelatedIds.length > 0 && <div className="notice warning">IP 또는 MAC이 겹치는 다른 후보 {detail.possibleRelatedIds.map(n => `#${n}`).join(', ')} · DHCP·비공개 MAC일 수 있어 자동 병합하지 않았습니다.</div>}
       <ConnectedEditor key={id} detail={detail} onSaved={async next => { setDetail(next); await refresh() }} />
-      <h3 className="connected-history-title">발견 이력 <small>최근 100건</small></h3><ol className="connected-history">{detail.history.map(h => <li key={h.id}><strong>{discoveryMethodLabel[h.method]} · {discoveryResponseLabel[h.responseStatus]}</strong><span>{formatDate(h.observedAt)}</span><small>{h.ipAddress} · {h.macAddress ?? 'MAC 알 수 없음'}{h.neighborState && ` · 캐시 ${h.neighborState}`}</small><Link to={`/discovery?session=${h.sessionId}`}>탐색 #{h.sessionId} ↗</Link>{h.errorCode && <small>{h.errorCode}</small>}</li>)}</ol>
+      <button className="button danger" onClick={() => onDelete(detail.device)}>이 장비의 관측 기록 삭제</button>
+      <h3 className="connected-history-title">관측 당시 주소 이력</h3><ol className="connected-history">{detail.addressHistory.map((a,i) => <li key={i}><strong>{a.ipAddress} · {a.macAddress ?? 'MAC 알 수 없음'}</strong><span>{formatDate(a.firstSeenAt)} ~ {formatDate(a.lastSeenAt)}</span><small>{a.observations}회 기록 · 다른 후보를 같은 기기로 병합한 이력이 아닙니다.</small></li>)}</ol>
+      <h3 className="connected-history-title">발견 이력 <small>최근 100구간</small></h3><ol className="connected-history">{detail.history.map(h => <li key={h.id}><strong>{discoveryMethodLabel[h.method]} · {discoveryResponseLabel[h.responseStatus]}</strong><span>{formatDate(h.observedAt)} ~ {formatDate(h.lastObservedAt)} · {h.occurrences}회</span><small>{h.ipAddress} · {h.macAddress ?? 'MAC 알 수 없음'}{h.neighborState && ` · 캐시 ${h.neighborState}`}</small>{h.sessionId ? <Link to={`/discovery?session=${h.sessionId}`}>탐색 #{h.sessionId} ↗</Link> : <small>백엔드 자동 수동형 관측 · 중복 상태 누적</small>}{h.errorCode && <small>{h.errorCode}</small>}</li>)}</ol>
     </div>}
   </aside>
 }
