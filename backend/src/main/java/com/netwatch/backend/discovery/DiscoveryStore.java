@@ -16,14 +16,20 @@ public class DiscoveryStore {
   private final DiscoveryRepository sessions;
   private final DiscoveredDeviceRepository candidates;
   private final DeviceRepository devices;
+  private final com.netwatch.backend.connected.ConnectedInventory connected;
+  private final com.netwatch.backend.websocket.CommittedMessagePublisher publisher;
 
   public DiscoveryStore(
       DiscoveryRepository sessions,
       DiscoveredDeviceRepository candidates,
-      DeviceRepository devices) {
+      DeviceRepository devices,
+      com.netwatch.backend.connected.ConnectedInventory connected,
+      com.netwatch.backend.websocket.CommittedMessagePublisher publisher) {
     this.sessions = sessions;
     this.candidates = candidates;
     this.devices = devices;
+    this.connected = connected;
+    this.publisher = publisher;
   }
 
   @Transactional
@@ -54,21 +60,7 @@ public class DiscoveryStore {
                 d -> {
                   Device monitored = existing.get(d.ipAddress);
                   boolean active = monitored != null && !monitored.isDeleted();
-                  return new DiscoveryResponse.Candidate(
-                      d.id,
-                      d.ipAddress,
-                      d.macAddress,
-                      d.name,
-                      d.type,
-                      d.method,
-                      d.responseStatus,
-                      d.neighborState,
-                      d.latencyMs,
-                      d.discoveredAt,
-                      d.lastObservedAt,
-                      d.message,
-                      d.errorCode,
-                      active ? monitored.getId() : null,
+                  return d.response(active ? monitored.getId() : null,
                       monitored == null ? "NONE" : active ? "EXISTING_IP" : "ARCHIVED_IP");
                 })
             .toList();
@@ -91,7 +83,9 @@ public class DiscoveryStore {
     if (!s.running()) return;
     if (s.resultCount + observations.size() > 600)
       throw new IllegalStateException("탐색 결과 개수 제한 초과");
-    candidates.saveAll(observations.stream().map(o -> new DiscoveredDevice(s, o)).toList());
+    var saved = candidates.saveAllAndFlush(observations.stream().map(o -> new DiscoveredDevice(s, o)).toList());
+    // Discovery와 같은 트랜잭션에서 원본 관측을 공유한다. 새 탐색 엔진은 만들지 않는다.
+    connected.ingest(DiscoveryResponse.from(s, saved.stream().map(o -> o.response(null, "NONE")).toList()));
     s.resultCount += observations.size();
     int attempts = (int) observations.stream().filter(o -> o.method() == Method.ICMP).count();
     if (s.mode == Mode.PASSIVE) {
@@ -122,6 +116,8 @@ public class DiscoveryStore {
       s.state = state;
       s.message = message;
       s.completedAt = Instant.now();
+      publisher.send("/topic/connected-devices", new com.netwatch.backend.connected.ConnectedModels.Change(
+          "CONNECTED_DEVICES_CHANGED", "DISCOVERY_FINISHED", null, 0, Instant.now()));
     }
   }
 

@@ -58,6 +58,12 @@ public class DiscoveredDevice {
 
   protected DiscoveredDevice() {}
 
+  DiscoveryResponse.Candidate response(Long monitoredId, String registrationState) {
+    return new DiscoveryResponse.Candidate(id, ipAddress, macAddress, name, type, method,
+        responseStatus, neighborState, latencyMs, discoveredAt, lastObservedAt, message,
+        errorCode, monitoredId, registrationState);
+  }
+
   DiscoveredDevice(DiscoverySession session, Observation o) {
     this.session = session;
     ipAddress = o.ipAddress();
