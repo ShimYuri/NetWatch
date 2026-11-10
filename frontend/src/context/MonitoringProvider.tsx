@@ -13,8 +13,15 @@ import { MonitoringContext } from './MonitoringContext'
 import { applyDeviceMetric, belongsToDevice } from '../utils/measurement'
 import { TrafficEvents } from './TrafficContext'
 import type { TrafficSample } from '../types/traffic'
+import { ConnectedEvents } from './ConnectedContext'
+import type { ConnectedChange } from '../types/connected'
 
 export function MonitoringProvider({ children }: { children: ReactNode }) {
+  const connectedListeners = useRef(new Set<(change: ConnectedChange) => void>())
+  const subscribeConnected = useCallback((listener: (change: ConnectedChange) => void) => {
+    connectedListeners.current.add(listener)
+    return () => { connectedListeners.current.delete(listener) }
+  }, [])
   const trafficListeners = useRef(new Set<(sample: TrafficSample) => void>())
   const subscribeTraffic = useCallback((listener: (sample: TrafficSample) => void) => {
     trafficListeners.current.add(listener)
@@ -85,6 +92,7 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const connectionStatus = useMonitoringSocket({
+    onConnectedDevicesMessage: message => connectedListeners.current.forEach(listener => listener(message)),
     onTrafficMessage: message => trafficListeners.current.forEach(listener => listener(message)),
     onConnected: () => { setConnectionVersion(v => v + 1); void refresh() },
     onInventoryMessage: () => { setConnectionVersion(v => v + 1); void refresh() },
@@ -113,5 +121,5 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
     now, lastMessageAt, lastSyncAt,
   }), [devices, histories, events, loading, error, connectionStatus, connectionVersion, invalidMessages, refresh, mergeHistory, now, lastMessageAt, lastSyncAt])
 
-  return <TrafficEvents.Provider value={subscribeTraffic}><MonitoringContext.Provider value={value}>{children}</MonitoringContext.Provider></TrafficEvents.Provider>
+  return <ConnectedEvents.Provider value={subscribeConnected}><TrafficEvents.Provider value={subscribeTraffic}><MonitoringContext.Provider value={value}>{children}</MonitoringContext.Provider></TrafficEvents.Provider></ConnectedEvents.Provider>
 }

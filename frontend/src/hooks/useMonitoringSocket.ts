@@ -4,6 +4,8 @@ import type { DeviceMetricMessage, DeviceStatusMessage, MonitoringEventMessage, 
 import { isMetric, isStatus, isEvent, isInventory } from '../utils/monitoringData'
 import { isTraffic } from '../utils/traffic'
 import type { TrafficSample } from '../types/traffic'
+import type { ConnectedChange } from '../types/connected'
+import { isConnectedChange } from '../utils/connected'
 
 interface MonitoringSocketHandlers {
   onDeviceStatusMessage?: (message: DeviceStatusMessage) => void
@@ -11,6 +13,7 @@ interface MonitoringSocketHandlers {
   onMonitoringEventMessage?: (message: MonitoringEventMessage) => void
   onInventoryMessage?: (message: InventoryMessage) => void
   onTrafficMessage?: (message: TrafficSample) => void
+  onConnectedDevicesMessage?: (message: ConnectedChange) => void
   onConnected?: () => void
   onInvalidMessage?: () => void
   onMessage?: () => void
@@ -46,6 +49,7 @@ export const useMonitoringSocket = (handlers: MonitoringSocketHandlers) => {
       subscribe('/topic/events', isEvent, m => handlersRef.current.onMonitoringEventMessage?.(m))
       subscribe('/topic/inventory', isInventory, m => handlersRef.current.onInventoryMessage?.(m))
       subscribe('/topic/traffic', isTraffic, m => handlersRef.current.onTrafficMessage?.(m))
+      subscribe('/topic/connected-devices', isConnectedChange, m => handlersRef.current.onConnectedDevicesMessage?.(m))
       setConnectionStatus('CONNECTED')
       handlersRef.current.onConnected?.()
     }

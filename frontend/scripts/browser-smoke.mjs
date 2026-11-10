@@ -66,14 +66,53 @@ try {
     assert.equal(await evaluate("getComputedStyle(document.documentElement).colorScheme"), 'dark', '다크 기본 테마')
     assert.equal(await evaluate("getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()"), '#9bc9ae', '공통 세이지 토큰')
   }
-  const setField = (selector, value) => evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); if (!field) throw Error('필드 없음'); Object.getOwnPropertyDescriptor(field.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(value)}); field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) })()`)
+  const setField = (selector, value) => evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); if (!field) throw Error('필드 없음'); const prototype = field.tagName === 'SELECT' ? HTMLSelectElement.prototype : field.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype, 'value').set.call(field, ${JSON.stringify(value)}); field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })) })()`)
 
   await call('Page.enable')
   await call('Runtime.enable')
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; window.__qaMetrics = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this); this.addEventListener('message', event => { const frame = String(event.data); if (frame.includes('destination:/topic/metrics')) { try { window.__qaMetrics.push(JSON.parse(frame.substring(frame.indexOf(String.fromCharCode(10,10))+2).split(String.fromCharCode(0))[0])); window.__qaMetrics = window.__qaMetrics.slice(-60) } catch {} } }) } };` })
-  if (process.argv.includes('--traffic-live')) {
+  if (process.argv.includes('--connected-live')) {
+    // 실제 환경에서는 GET과 사용자가 실행하는 수동 Neighbor 조회만 확인한다. 능동 탐색·수정·등록 없음.
+    const before = await (await fetch(`${appUrl}/api/connected-devices`)).json()
+    await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__connectedFrames=[];const Base=window.WebSocket;window.WebSocket=class extends Base{constructor(...a){super(...a);this.addEventListener('message',e=>{const frame=String(e.data);if(frame.includes('destination:/topic/connected-devices'))window.__connectedFrames.push(frame)})}}` })
+    await navigate('/connected-devices')
+    const current = before.devices.filter(d => d.currentNetwork)
+    await waitFor(`document.querySelectorAll('.connected-table tbody tr').length === ${current.length}`, '실제 관측과 목록 일치')
+    await assertDark()
+    assert.ok(await evaluate("document.querySelector('.connected-scope-note').textContent.includes('공유기 접속 명단이 아닌')"))
+    await evaluate("document.querySelector('.connected-active').open=true")
+    assert.equal(await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='승인한 범위 탐색').disabled"), true)
+    await waitFor("![...document.querySelectorAll('button')].find(b=>b.textContent==='이웃 캐시 새로고침').disabled", '실제 수동 조회 가능')
+    await clickText('이웃 캐시 새로고침')
+    await waitFor("window.__connectedFrames.some(f=>f.includes('CONNECTED_DEVICES_CHANGED'))", '실제 발견 장비 WebSocket 알림', 20000)
+    await waitFor("document.querySelector('.connected-progress')?.textContent.includes('관측 완료')", '실제 수동 조회 완료', 20000)
+    const latest = await (await fetch(`${appUrl}/api/connected-devices`)).json()
+    assert.equal(new Set(latest.events.map(e=>e.candidateId)).size, latest.events.length)
+    checks.push('실제 Neighbor 조회 · Discovery 공유 저장 · 단일 소켓 갱신 · 후보 알림 중복 없음')
+    const remote = latest.devices.find(d=>d.currentNetwork && d.discoveryMethod!=='LOCAL_INTERFACE')
+    if (remote) {
+      await evaluate(`document.querySelector('[aria-label="${remote.ipAddress} 장비 상세 열기"]').click()`)
+      await waitFor("document.querySelector('.connected-detail')?.textContent.includes('발견 이력')", '실제 후보 상세와 이력')
+    }
+    await screenshot('connected-live-local-only.png')
+    await navigate('/')
+    await waitFor("document.querySelector('.connected-dashboard')", '실제 Dashboard 발견 장비 요약')
+    checks.push('실제 후보 상세/이력 · Dashboard 발견 수와 관제 수 구분 · 능동 탐색/수정/등록 없음')
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+    await navigate('/connected-devices')
+    await waitFor("document.querySelector('.connected-summary-grid')", '실제 모바일 화면')
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+    await waitFor("window.__qaSockets.filter(s=>s.url.endsWith('/ws')&&s.readyState===1).length===1", '실환경 단일 소켓')
+    checks.push('실환경 390px · 기존 단일 WebSocket · 정보 외부 전송 없음')
+    assert.deepEqual(errors, [])
+    console.log(JSON.stringify({ checks, screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--connected')) {
+    const { runConnectedChecks } = await import('./connected-browser-checks.mjs')
+    await runConnectedChecks({ call, evaluate, waitFor, clickText, navigate, screenshot, setField, assertDark, checks, errors, setIntercept: handler => { intercept = handler } })
+    console.log(JSON.stringify({ checks, screenshots: output, javascriptErrors: errors }, null, 2))
+  } else if (process.argv.includes('--traffic-live')) {
     // 실환경에서는 저장된 OS 관측과 소켓만 읽는다. 승인·SNMP·장비 변경 요청은 없다.
     const devices = await (await fetch(`${appUrl}/api/devices`)).json()
     const local = devices.find(d => d.localBinding === 'LOCAL_HOST')

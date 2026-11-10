@@ -6,18 +6,20 @@ import { LoadingState } from '../ui/PageState'
 import { formatDate } from '../../utils/format'
 import { LocalNetworkPanel } from '../monitoring/LocalNetworkPanel'
 import { DiagnosticSummary } from '../diagnostics/DiagnosticSummary'
+import { ConnectedSummary } from '../connected/ConnectedSummary'
 
 const links = [
   { to: '/', label: '대시보드', sub: 'Overview', icon: 'grid' as const },
   { to: '/devices', label: '장비 관리', sub: 'Devices', icon: 'server' as const },
   { to: '/alerts', label: '알림 · 이벤트', sub: 'Alerts', icon: 'bell' as const },
   { to: '/discovery', label: '네트워크 탐색', sub: 'Discovery', icon: 'search' as const },
+  { to: '/connected-devices', label: 'Connected Devices', sub: 'Observed devices', icon: 'network' as const },
   { to: '/diagnostics', label: '네트워크 진단', sub: 'Diagnostics', icon: 'pulse' as const },
 ]
 export function AppLayout() {
   const { connectionStatus, error, refresh, invalidMessages, lastMessageAt, lastSyncAt } = useMonitoring()
   const location = useLocation()
-  const title = location.pathname === '/' ? '대시보드' : location.pathname === '/alerts' ? '알림 · 이벤트' : location.pathname === '/diagnostics' ? '네트워크 진단' : location.pathname === '/discovery' ? '네트워크 탐색' : '장비 관리'
+  const title = location.pathname === '/' ? '대시보드' : location.pathname === '/alerts' ? '알림 · 이벤트' : location.pathname === '/diagnostics' ? '네트워크 진단' : location.pathname === '/discovery' ? '네트워크 탐색' : location.pathname === '/connected-devices' ? 'Connected Devices' : '장비 관리'
   const connected = connectionStatus === 'CONNECTED'
   const connectionLabel = { CONNECTED: '실시간 연결됨', CONNECTING: '연결 중', RECONNECTING: '재연결 중', DISCONNECTED: '연결 해제' }[connectionStatus]
   return <div className="app-shell">
@@ -39,6 +41,7 @@ export function AppLayout() {
         {invalidMessages > 0 && <div className="notice warning">형식이 올바르지 않은 실시간 메시지 {invalidMessages}개를 제외했습니다.</div>}
         {(location.pathname === '/' || location.pathname === '/devices') && <LocalNetworkPanel />}
         {location.pathname === '/' && <DiagnosticSummary />}
+        {location.pathname === '/' && <ConnectedSummary />}
         <Suspense fallback={<LoadingState />}><Outlet /></Suspense>
         <footer className="page-footer"><span>NETWATCH · LOCAL FIRST</span><span>실제 측정과 시뮬레이션을 구분하여 표시합니다.</span></footer>
       </main>
