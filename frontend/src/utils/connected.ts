@@ -63,11 +63,11 @@ export function isConnectedChange(v: unknown): v is ConnectedChange {
 export function isObservationPolicy(v: unknown): v is ObservationPolicy {
   return record(v) && ['enabled','eligible','scopeAllowed'].every(k => typeof v[k] === 'boolean')
     && ['NOT_APPROVED','SUSPENDED','ERROR','READY'].includes(String(v.status)) && text(v.currentFingerprint)
-    && nullableText(v.currentCidr) && nullableText(v.approvedCidr) && integer(v.intervalSeconds) && Number(v.intervalSeconds) >= 30
+    && nullableText(v.currentCidr) && nullableText(v.approvedCidr) && integer(v.intervalSeconds) && Number(v.intervalSeconds) >= 30 && Number(v.intervalSeconds) <= 900
     && ['approvedAt','lastAttemptAt','lastSuccessAt'].every(k => nullableDate(v[k])) && nullableText(v.lastError)
 }
 export type ObservationTab = 'all' | 'responding' | 'past' | 'new'
-export const observationTabs: Record<ObservationTab, string> = { all: '전체 기록', responding: '최근 응답', past: '과거 관측', new: '새로 발견한 장비' }
+export const observationTabs: Record<ObservationTab, string> = { all: '전체 기록', responding: '최근 응답', past: '과거 관측', new: '새 장비 후보' }
 export function filterObservationTab(rows: ConnectedDevice[], tab: ObservationTab, now: number) {
   // 캐시만 있으면 최근 응답 탭에 넣지 않는다. 장비 연결 상태 대신 관측 시각과 실제 응답 근거를 쓴다.
   return rows.filter(r => tab === 'all'

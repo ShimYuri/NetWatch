@@ -4,9 +4,9 @@ import { isObservationPolicy, parseConnectedDetail, parseConnectedSnapshot } fro
 export async function getConnected(signal: AbortSignal) {
   return parseConnectedSnapshot((await api.get<unknown>('/connected-devices', { signal })).data)
 }
-export async function setObservationPolicy(fingerprint: string | null, signal: AbortSignal) {
+export async function setObservationPolicy(fingerprint: string | null, intervalSeconds: number, signal: AbortSignal) {
   const response = fingerprint === null ? await api.delete<unknown>('/connected-devices/observation-policy', { signal })
-    : await api.post<unknown>('/connected-devices/observation-policy', { approved: true, fingerprint }, { signal })
+    : await api.post<unknown>('/connected-devices/observation-policy', { approved: true, fingerprint, intervalSeconds }, { signal })
   if (!isObservationPolicy(response.data)) throw new Error('자동 관측 설정 응답 오류')
   return response.data
 }

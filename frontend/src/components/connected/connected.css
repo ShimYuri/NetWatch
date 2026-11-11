@@ -1,6 +1,8 @@
 .connected-page { min-width: 0; }
 .observation-automatic { margin: 24px 0; }
 .observation-automatic .connected-check { margin: 18px 0; }
+.connected-interval { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+.connected-interval small { color: var(--text-muted); }
 .observation-tools { padding: 16px 0; color: var(--text-secondary); font-size: 12px; line-height: 1.9; }
 .observation-tools summary { cursor: pointer; color: var(--text-primary); }
 .observation-tools .connected-toolbar { margin: 15px 0; }

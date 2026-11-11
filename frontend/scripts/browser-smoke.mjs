@@ -83,7 +83,7 @@ try {
     const pc = stored.devices.find(d => d.discoveryMethod === 'LOCAL_INTERFACE')
     assert.ok(pc)
     await evaluate(`document.querySelector('[aria-label="${pc.ipAddress} 장비 상세 열기"]').click()`)
-    await waitFor("document.querySelector('.connected-detail')?.textContent.includes('누적 발견 횟수')", '실제 누적 횟수와 상세 이력')
+    await waitFor("document.querySelector('.connected-detail')?.textContent.includes('누적 관측 횟수')", '실제 누적 횟수와 상세 이력')
     await waitFor("document.querySelector('.connected-detail')?.textContent.includes('백엔드 자동 수동형 관측')", '실제 자동 관측 구간')
     await screenshot('observation-history-live-desktop.png')
     await navigate('/alerts')

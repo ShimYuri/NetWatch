@@ -28,8 +28,8 @@ export function ConnectedDetail({ id, onClose, onDelete }: { id: number; onClose
     {!detail ? !error && <LoadingState /> : <div className="connected-detail-body"><h3>{connectedName(detail.device)}</h3><span className={`connected-status ${detail.device.status.toLowerCase()}`}>{connectedStatusLabel[detail.device.status]}</span>
       <dl className="connected-facts">{[
         ['IP 주소',detail.device.ipAddress],['MAC 주소',detail.device.macAddress ?? '알 수 없음'],['호스트명',detail.device.hostname ?? '알 수 없음'],['제조사','알 수 없음'],
-        ['최초 발견',formatDate(detail.device.firstSeenAt)],['마지막 발견',formatDate(detail.device.lastSeenAt)],['마지막 응답',formatDate(detail.device.lastRespondedAt)],['마지막 응답 검사',formatDate(detail.device.lastCheckedAt)],
-        ['누적 발견 횟수',`${detail.device.discoveryCount}회 · 유효 관측 기준`],['확인 방법',discoveryMethodLabel[detail.device.discoveryMethod]],['Ping 검사',discoveryResponseLabel[detail.device.pingStatus]],
+        ['최초 관측',formatDate(detail.device.firstSeenAt)],['마지막 관측',formatDate(detail.device.lastSeenAt)],['마지막 응답',formatDate(detail.device.lastRespondedAt)],['마지막 응답 검사',formatDate(detail.device.lastCheckedAt)],
+        ['누적 관측 횟수',`${detail.device.discoveryCount}회 · 유효 관측 기준`],['확인 방법',discoveryMethodLabel[detail.device.discoveryMethod]],['Ping 검사',discoveryResponseLabel[detail.device.pingStatus]],
         ['관제 연결',detail.device.monitoredDeviceId ? '같은 IP의 관제 대상 · 기기 동일성 미확정' : '관제 미등록'],
       ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <p className="connected-hint">응답은 IP 통신 확인입니다. 유선·Wi-Fi 방식이나 동일 기기를 확정하지 않습니다. 연결 방식과 유형은 사용자 지정 정보로 표시됩니다.</p>

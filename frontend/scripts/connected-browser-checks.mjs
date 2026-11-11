@@ -24,7 +24,7 @@ export async function runConnectedChecks(qa) {
     if (path === '/api/connected-devices') {
       if (failReads) { code = 503; body = { message: 'Mock 관측 조회 실패' } } else body = snapshot()
     } else if (path === '/api/connected-devices/observation-policy') {
-      if(request.method === 'POST') { assert.deepEqual(JSON.parse(request.postData),{ approved: true, fingerprint }); policyPosts++; policy={ ...policy,enabled:true,eligible:true,status:'READY',approvedCidr:'192.168.50.0/24',approvedAt:stamp } }
+      if(request.method === 'POST') { assert.deepEqual(JSON.parse(request.postData),{ approved: true, fingerprint, intervalSeconds: 300 }); policyPosts++; policy={ ...policy,intervalSeconds:300,enabled:true,eligible:true,status:'READY',approvedCidr:'192.168.50.0/24',approvedAt:stamp } }
       else policy={ ...policy,enabled:false,eligible:false,status:'NOT_APPROVED' }
       revision++; body={...policy,currentFingerprint:fingerprint}
     } else if(path === '/api/connected-devices/deletion-preview') body={revision,candidates:rows.length,observationRows:rows.length,events:events.length}
@@ -77,11 +77,11 @@ export async function runConnectedChecks(qa) {
   await waitFor("document.querySelectorAll('.connected-table tbody tr').length===1 && document.querySelector('.connected-table').textContent.includes('50.77')",'과거 관측 탭');
   await clickText('최근 응답');
   await waitFor("document.querySelectorAll('.connected-table tbody tr').length===1 && document.querySelector('.connected-table').textContent.includes('50.2')",'실제 응답 근거만 최근 응답 탭');
-  await clickText('새로 발견한 장비');
+  await clickText('새 장비 후보');
   await waitFor("document.querySelectorAll('.connected-table tbody tr').length===2",'새 원격 미확인 후보 탭');
   await clickText('전체 기록');
   await evaluate("document.querySelector('[aria-label=\"192.168.50.77 장비 상세 열기\"]').click()");
-  await waitFor("document.querySelector('.connected-detail')?.textContent.includes('누적 발견 횟수')",'누적 횟수와 주소 이력 상세');
+  await waitFor("document.querySelector('.connected-detail')?.textContent.includes('누적 관측 횟수')",'누적 횟수와 주소 이력 상세');
   await clickText('이 장비의 관측 기록 삭제');
   await waitFor("document.querySelector('dialog[open]')",'개별 삭제 확인');
   assert.equal(await evaluate("document.querySelector('dialog .danger').disabled"),true);
@@ -92,9 +92,12 @@ export async function runConnectedChecks(qa) {
   await waitFor("!document.querySelector('dialog[open]') && document.querySelectorAll('.connected-table tbody tr').length===3",'관측 기록만 개별 삭제');
   assert.equal(deletes,1);
   await evaluate("document.querySelector('[aria-label=\"개인 LAN 자동 관측 허용\"]').click()");
+  await setField('[aria-label="자동 관측 주기"]', '300');
   await clickText('이 개인 LAN에서 자동 관측 켜기');
   await waitFor("document.querySelector('.observation-automatic')?.textContent.includes('백엔드 주기 관측 사용 중')",'개인 LAN 승인 후 백엔드 자동 관측');
   assert.equal(policyPosts,1); assert.equal(activePosts,0);
+  assert.equal(await evaluate("document.querySelector('[aria-label=\"자동 관측 주기\"]').value"),'300');
+  assert.ok(await evaluate("document.querySelector('.observation-automatic').textContent.includes('5분 간격')"));
   checks.push('전체/최근/과거/새 후보 탭 · 누적 횟수 · 개별 삭제 확인/취소 · 개인 LAN 자동 관측 설정');
   await setField('[aria-label="발견 장비 검색"]', '50.2')
   await waitFor("document.querySelectorAll('.connected-table tbody tr').length===1", 'IP 검색')

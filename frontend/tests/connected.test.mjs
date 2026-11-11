@@ -75,5 +75,8 @@ test('자동 수동형 관측 구간은 가짜 Discovery 세션 ID 없이 출처
 test('자동 관측 설정과 삭제·초기화 알림도 기존 소켓에서 검증한다', () => {
   assert.equal(isObservationPolicy(policy), true)
   assert.equal(isObservationPolicy({ ...policy, intervalSeconds: 0 }), false)
+  assert.equal(isObservationPolicy({ ...policy, intervalSeconds: 300 }), true)
+  assert.equal(isObservationPolicy({ ...policy, intervalSeconds: 901 }), false)
+  assert.equal(isObservationPolicy({ ...policy, intervalSeconds: 30.5 }), false)
   for (const reason of ['AUTOMATIC_OBSERVATION', 'OBSERVATION_POLICY', 'DELETED', 'RESET']) assert.equal(isConnectedChange({ type: 'CONNECTED_DEVICES_CHANGED', reason, candidateId: null, revision: 1, occurredAt: at }), true)
 })

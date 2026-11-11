@@ -8,6 +8,9 @@ export function AutomaticObservation() {
   const { snapshot, refresh } = useConnected()
   const p = snapshot?.automaticObservation
   const [approval, setApproval] = useState<string | null>(null)
+  const [draftInterval, setDraftInterval] = useState<number | null>(null)
+  const interval = draftInterval ?? p?.intervalSeconds ?? 120
+  const periods = [...new Set([30, 60, 120, 300, 600, 900, interval])].sort((a,b) => a-b)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // 확인한 네트워크 식별자가 바뀌면 체크가 자동 해제되어 이전 승인을 재사용하지 않는다.
@@ -17,8 +20,8 @@ export function AutomaticObservation() {
     if (!p || busy || enable && approval !== p.currentFingerprint) return
     const controller = new AbortController(); request.current = controller; setBusy(true)
     try {
-      await setObservationPolicy(enable ? p.currentFingerprint : null, controller.signal)
-      if (!controller.signal.aborted) { setError(null); setApproval(null); await refresh() }
+      await setObservationPolicy(enable ? p.currentFingerprint : null, interval, controller.signal)
+      if (!controller.signal.aborted) { setError(null); setApproval(null); setDraftInterval(null); await refresh() }
     } catch (cause) { if (!controller.signal.aborted) setError(getApiError(cause)) }
     finally { if (!controller.signal.aborted) setBusy(false) }
   }
@@ -26,7 +29,8 @@ export function AutomaticObservation() {
     <p>개인 LAN으로 확인한 범위에서 {p ? p.intervalSeconds / 60 : 2}분 간격으로 기존 Windows Neighbor 캐시를 읽습니다. 백엔드가 실행 중이면 브라우저를 닫아도 계속되며, 능동 Ping 탐색은 자동 실행하지 않습니다.</p>
     {p && <><dl className="connected-network"><div><dt>현재 범위</dt><dd>{p.currentCidr ?? '확인 불가'}</dd></div><div><dt>마지막 자동 관측</dt><dd>{formatDate(p.lastSuccessAt)}</dd></div><div><dt>최근 시도</dt><dd>{formatDate(p.lastAttemptAt)}</dd></div></dl>
       <label className="connected-check"><input type="checkbox" aria-label="개인 LAN 자동 관측 허용" checked={approval === p.currentFingerprint} disabled={busy || !p.scopeAllowed} onChange={e => setApproval(e.target.checked ? p.currentFingerprint : null)} /><span>{p.currentCidr ?? '현재 범위'}는 내가 관리하는 개인 LAN이며 건물 공용망이 아님을 확인합니다. 네트워크 변경 시 다시 확인합니다.</span></label>
-      <div className="connected-toolbar"><button className="button primary" disabled={busy || !p.scopeAllowed || approval !== p.currentFingerprint} onClick={() => void change(true)}>이 개인 LAN에서 자동 관측 켜기</button><button className="button secondary" disabled={busy || !p.enabled} onClick={() => void change(false)}>자동 관측 중지</button></div>
+      <label className="connected-interval">관측 주기 <select aria-label="자동 관측 주기" value={interval} disabled={busy} onChange={e => setDraftInterval(Number(e.target.value))}>{periods.map(seconds => <option key={seconds} value={seconds}>{seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`}</option>)}</select><small>기본 2분 · 개인 LAN 확인 후 아래 버튼으로 저장합니다.</small></label>
+      <div className="connected-toolbar"><button className="button primary" disabled={busy || !p.scopeAllowed || approval !== p.currentFingerprint} onClick={() => void change(true)}>{p.enabled ? '자동 관측 설정 저장' : '이 개인 LAN에서 자동 관측 켜기'}</button><button className="button secondary" disabled={busy || !p.enabled} onClick={() => void change(false)}>자동 관측 중지</button></div>
       {!p.scopeAllowed && <p className="connected-hint">확인된 Ethernet/Wi-Fi의 사설 /24~ /30 범위만 자동 관측합니다. 공인망·VPN·가상 어댑터·넓은 공용망은 허용하지 않습니다.</p>}
       {p.lastError && <div className="notice warning">최근 조회 결과: {p.lastError}. 기존 이력을 연결 해제로 바꾸지 않습니다.</div>}</>}
     {error && <div className="notice warning" role="alert">{error}</div>}
