@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdtemp, writeFile, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { assertFixtureBackend, isCancelledInterception } from './browser-safety.mjs'
 
 const appUrl = process.env.NETWATCH_FRONTEND_URL ?? 'http://127.0.0.1:5173'
 const apiUrl = 'http://127.0.0.1:18080/api'
@@ -34,7 +35,7 @@ try {
   const pending = new Map()
   socket.onmessage = message => {
     const data = JSON.parse(message.data)
-    if (data.method === 'Fetch.requestPaused' && intercept) void intercept(data.params).catch(error => errors.push(String(error)))
+    if (data.method === 'Fetch.requestPaused' && intercept) void intercept(data.params).catch(error => { if (!isCancelledInterception(error)) errors.push(String(error)) })
     if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text)
     if (data.id) { const handlers = pending.get(data.id); pending.delete(data.id); if (data.error) handlers?.reject(new Error(JSON.stringify(data.error))); else handlers?.resolve(data.result) }
   }
@@ -73,7 +74,11 @@ try {
   await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false })
   // 테스트 안에서만 소켓을 관찰하여 재연결과 잘못된 프레임 처리를 검증한다.
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.__qaSockets = []; window.__qaMetrics = []; const NativeSocket = window.WebSocket; window.WebSocket = class extends NativeSocket { constructor(...args) { super(...args); window.__qaSockets.push(this); this.addEventListener('message', event => { const frame = String(event.data); if (frame.includes('destination:/topic/metrics')) { try { window.__qaMetrics.push(JSON.parse(frame.substring(frame.indexOf(String.fromCharCode(10,10))+2).split(String.fromCharCode(0))[0])); window.__qaMetrics = window.__qaMetrics.slice(-60) } catch {} } }) } };` })
-  if (process.argv.includes('--history-live')) {
+  if (process.argv.includes('--portfolio') || process.argv.includes('--portfolio-fixture')) {
+    const { runPortfolioChecks } = await import('./portfolio-browser-checks.mjs')
+    await runPortfolioChecks({ call, evaluate, navigate, waitFor, screenshot, checks, errors },appUrl,process.argv.includes('--portfolio-fixture'))
+    console.log(JSON.stringify({ checks, screenshots:output, javascriptErrors:errors },null,2))
+  } else if (process.argv.includes('--history-live')) {
     // 실측 검증에서는 삭제·설정 변경·능동 탐색 없이 저장된 이력만 읽는다.
     const stored = await (await fetch(`${appUrl}/api/connected-devices`)).json()
     await navigate('/connected-devices')
@@ -217,7 +222,7 @@ try {
     await screenshot('live-network-desktop-local-only.png')
     await navigate(`/devices/${local.id}`)
     await waitFor("document.querySelector('.local-interface-history .data-table tbody tr')", 'PC 상세 실제 관측')
-    assert.equal(await evaluate("document.querySelectorAll('.recharts-surface').length"), 0, '자기 Ping/가상 성능 그래프 없음')
+    assert.equal(await evaluate("document.querySelectorAll('.ping-chart, .detail-metrics').length"), 0, '자기 Ping/가상 CPU·메모리 그래프 없음 · 별도 실측 트래픽은 허용')
     checks.push('토폴로지 PC 선택 · 실제 인터페이스 상세 이력 · Ping 미지원 표시')
     await navigate(`/devices/${gateway.id}`)
     await waitFor("document.querySelector('.quality-grid strong') && document.querySelector('.recharts-surface')", '공유기 실제 Ping 품질과 그래프')
@@ -360,6 +365,7 @@ try {
     console.log(JSON.stringify(await evaluate(`({ width: innerWidth, visualWidth: visualViewport.width, screen: screen.width, meta: document.querySelector('meta[name=viewport]').content, elements: [...document.querySelectorAll('body *')].map(el => ({ tag: el.tagName, class: el.getAttribute('class'), width: Math.round(el.getBoundingClientRect().width), right: Math.round(el.getBoundingClientRect().right) })).filter(el => el.right > 391).slice(0, 30) })`), null, 2))
     await screenshot('inspect-mobile.png')
   } else {
+  await assertFixtureBackend(apiUrl, appUrl)
   const existing = await (await fetch(`${apiUrl}/devices`)).json()
   assert.ok(Array.isArray(existing) && existing.length === 0, '빈 메모리 DB에서만 브라우저 테스트를 실행할 수 있습니다. demo를 재시작하세요.')
   await navigate('/')
