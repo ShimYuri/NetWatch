@@ -30,12 +30,18 @@ public class PassiveObservationService {
   }
   public ObservationPolicyView view(){ return ObservationPolicyView.from(policies.findById(1L).orElse(null),discovery.scope(),properties); }
   public ObservationPolicyView enable(boolean approved,String fingerprint) {
+    return enable(approved,fingerprint,null);
+  }
+  public ObservationPolicyView enable(boolean approved,String fingerprint,Integer intervalSeconds) {
+    if(intervalSeconds!=null && (intervalSeconds<30 || intervalSeconds>900))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"관측 주기는 30~900초여야 합니다.");
     var scope=discovery.scope();
     if (!approved || !ObservationPolicyView.allowed(scope) || !scope.fingerprint().equals(fingerprint))
       throw new ResponseStatusException(HttpStatus.CONFLICT,"현재 소유·관리하는 개인 LAN을 확인하고 다시 승인하세요.");
     tx.executeWithoutResult(status->{
       catalog.lockCatalog().orElseThrow();
       var p=policies.findById(1L).orElseGet(ObservationPolicy::new);
+      if(intervalSeconds!=null) p.intervalSeconds=intervalSeconds;
       p.enabled=true; p.fingerprint=fingerprint; p.cidr=scope.passiveCidr();
       p.grantId=UUID.randomUUID().toString(); p.approvedAt=Instant.now(); p.lastError=null;
       policies.save(p); inventory.notifyPolicy();
@@ -50,14 +56,23 @@ public class PassiveObservationService {
     });
     return view();
   }
-  @Scheduled(fixedDelayString="${netwatch.observation.interval-ms:120000}",initialDelay=10000)
-  public void scheduled(){ if(scheduling) collect(); }
+  // 실행 여부만 5초마다 확인한다. OS 조회는 DB에 저장된 주기가 지난 경우에만 수행한다.
+  @Scheduled(fixedDelay=5000,initialDelay=10000)
+  public void scheduled(){ collect(true); }
+  static boolean due(ObservationPolicy p,ObservationProperties properties,Instant now) {
+    if(p==null || !p.enabled) return false;
+    var previous=p.lastAttemptAt;
+    if(p.lastSuccessAt!=null && (previous==null || p.lastSuccessAt.isAfter(previous))) previous=p.lastSuccessAt;
+    return previous==null || !now.isBefore(previous.plusSeconds(ObservationPolicyView.intervalSeconds(p,properties)));
+  }
 
-  public void collect() {
+  public void collect() { collect(false); }
+  private void collect(boolean scheduled) {
+    if(scheduled && !scheduling) return;
     if (!busy.compareAndSet(false,true)) return;
     try {
       var p=policies.findById(1L).orElse(null);
-      if(p==null || !p.enabled) return;
+      if(p==null || !p.enabled || scheduled && !due(p,properties,Instant.now())) return;
       String grant=p.grantId;
       var scope=discovery.scope();
       if(!ObservationPolicyView.allowed(scope) || !scope.fingerprint().equals(p.fingerprint)) return;

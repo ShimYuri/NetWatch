@@ -144,9 +144,9 @@ class ObservationHistoryTest {
     org.springframework.test.util.ReflectionTestUtils.setField(observer,"scheduling",true);
     observer.scheduled(); observer.scheduled();
     assertTrue(observer.view().eligible()); assertNotNull(observer.view().lastSuccessAt());
-    assertEquals(0,sessions.count()); verify(reader,times(2)).neighbors(any()); verifyNoInteractions(ping);
+    assertEquals(0,sessions.count()); verify(reader,times(1)).neighbors(any()); verifyNoInteractions(ping);
     assertEquals(2,candidates.count()); assertEquals(2,evidence.count());
-    assertEquals(4,inventory.snapshot().devices().stream().mapToLong(Row::discoveryCount).sum());
+    assertEquals(2,inventory.snapshot().devices().stream().mapToLong(Row::discoveryCount).sum());
     org.springframework.test.util.ReflectionTestUtils.setField(observer,"scheduling",false);
   }
   @Test void networkChangesAndWideLanSuspendAutomaticObservation() {
@@ -190,5 +190,74 @@ class ObservationHistoryTest {
   }
   @Autowired ConnectedCatalogRepository catalog;
   @Autowired ObservationProperties properties;
+
+  @Test void intervalPersistsAndOldRequestsKeepExistingInterval() {
+    assertEquals(120,observer.view().intervalSeconds());
+    observer.enable(true,scope().fingerprint(),300);
+    var reloaded=new PassiveObservationService(discoveryService,inventory,catalog,policies,properties,transactions);
+    assertEquals(300,reloaded.view().intervalSeconds());
+    reloaded.disable(); reloaded.enable(true,scope().fingerprint());
+    assertEquals(300,reloaded.view().intervalSeconds());
+    assertThrows(ResponseStatusException.class,()->observer.enable(true,scope().fingerprint(),29));
+    assertThrows(ResponseStatusException.class,()->observer.enable(true,scope().fingerprint(),901));
+    assertEquals(300,reloaded.view().intervalSeconds());
+  }
+  @Test void dueTimeUsesSavedPeriodAndLatestCompletedOrFailedAttempt() {
+    var now=Instant.parse("2026-01-01T00:00:00Z"); var p=new ObservationPolicy();
+    p.enabled=true; p.intervalSeconds=300; p.lastAttemptAt=now;
+    p.lastSuccessAt=now.plusSeconds(3);
+    assertFalse(PassiveObservationService.due(p,properties,now.plusSeconds(302)));
+    assertTrue(PassiveObservationService.due(p,properties,now.plusSeconds(303)));
+    p.lastAttemptAt=now.plusSeconds(400); // 실패해도 빠른 재시도로 OS 조회를 반복하지 않는다.
+    assertFalse(PassiveObservationService.due(p,properties,now.plusSeconds(699)));
+    assertTrue(PassiveObservationService.due(p,properties,now.plusSeconds(700)));
+    p.enabled=false; assertFalse(PassiveObservationService.due(p,properties,now.plusSeconds(900)));
+    p.enabled=true; p.intervalSeconds=null; p.lastAttemptAt=null; p.lastSuccessAt=now;
+    assertFalse(PassiveObservationService.due(p,properties,now.plusSeconds(119)));
+    assertTrue(PassiveObservationService.due(p,properties,now.plusSeconds(120)));
+  }
+  @Test void scheduledTicksWaitForSavedPeriodAndContinueAfterRestart() throws Exception {
+    observer.enable(true,scope().fingerprint(),300);
+    org.springframework.test.util.ReflectionTestUtils.setField(observer,"scheduling",true);
+    observer.scheduled(); observer.scheduled(); verify(reader,times(1)).neighbors(any());
+    var reloaded=new PassiveObservationService(discoveryService,inventory,catalog,policies,properties,transactions);
+    org.springframework.test.util.ReflectionTestUtils.setField(reloaded,"scheduling",true);
+    reloaded.scheduled(); verify(reader,times(1)).neighbors(any());
+    new TransactionTemplate(transactions).executeWithoutResult(status->{var p=policies.findById(1L).orElseThrow();p.lastAttemptAt=Instant.now().minusSeconds(301);p.lastSuccessAt=p.lastAttemptAt;});
+    reloaded.scheduled(); verify(reader,times(2)).neighbors(any()); verifyNoInteractions(ping);
+    assertEquals(4,inventory.snapshot().devices().stream().mapToLong(Row::discoveryCount).sum());
+  }
+  @Test void failedAutomaticReadPreservesHistoryAndUsesRetryInterval() throws Exception {
+    observer.enable(true,scope().fingerprint(),120); observer.collect();
+    var before=inventory.snapshot().devices(); var count=evidence.count();
+    when(reader.neighbors(any())).thenThrow(new java.io.IOException("test only"));
+    observer.collect();
+    assertEquals("ERROR",observer.view().status()); assertEquals(count,evidence.count());
+    for(var old:before){var r=inventory.detail(old.id()).device();assertEquals(old.firstSeenAt(),r.firstSeenAt());assertEquals(old.lastSeenAt(),r.lastSeenAt());assertEquals(old.discoveryCount(),r.discoveryCount());}
+    assertFalse(PassiveObservationService.due(policies.findById(1L).orElseThrow(),properties,Instant.now()));
+    verifyNoInteractions(ping);
+  }
+  @Test void legacyImportPreservesActualOldObservationTimeWithoutInventingNow() {
+    var original=Instant.parse("2025-05-01T08:30:00Z"); var s=session();
+    discovery.append(s.id(),List.of(cache("192.168.50.2","02-11-22-33-44-55",original)));
+    evidence.deleteAll(); events.deleteAll(); candidates.deleteAll();
+    controller.sync(null); controller.sync(null);
+    var r=inventory.snapshot().devices().getFirst();
+    assertEquals(original,r.firstSeenAt());assertEquals(original,r.lastSeenAt());
+    assertEquals(1,r.discoveryCount());assertEquals(1,events.count());
+  }
+  @Test void policyApiValidatesBoundsAndReadsPersistedSettings() throws Exception {
+    var client=java.net.http.HttpClient.newHttpClient();
+    var uri=java.net.URI.create("http://127.0.0.1:"+port+"/api/connected-devices/observation-policy");
+    for(int seconds:List.of(29,901)) {
+      var request=java.net.http.HttpRequest.newBuilder(uri).header("Content-Type","application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"approved\":true,\"fingerprint\":\""+scope().fingerprint()+"\",\"intervalSeconds\":"+seconds+"}")).build();
+      assertEquals(400,client.send(request,java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+    var request=java.net.http.HttpRequest.newBuilder(uri).header("Content-Type","application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"approved\":true,\"fingerprint\":\""+scope().fingerprint()+"\",\"intervalSeconds\":300}")).build();
+    assertEquals(200,client.send(request,java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode());
+    var response=client.send(java.net.http.HttpRequest.newBuilder(uri).GET().build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+    assertEquals(200,response.statusCode());assertTrue(response.body().contains("\"intervalSeconds\":300"));
+    assertEquals(0,candidates.count()); verifyNoInteractions(reader,ping);
+  }
 
 }

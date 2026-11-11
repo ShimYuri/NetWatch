@@ -21,10 +21,11 @@ public class ConnectedController {
       @NotNull DeviceType deviceType, @NotNull Connection connectionType,
       @Size(max=1000) String notes, boolean confirmed) {}
   public record Registration(@AssertTrue boolean approved, @Min(0) long version) {}
-  public record PolicyRequest(@AssertTrue boolean approved,@NotBlank @Size(max=64) String fingerprint) {}
+  public record PolicyRequest(@AssertTrue boolean approved,@NotBlank @Size(max=64) String fingerprint, @Min(30) @Max(900) Integer intervalSeconds) {}
   public record DeleteRequest(@AssertTrue boolean approved,@Min(0) long version) {}
   public record ResetRequest(@AssertTrue boolean approved,@Min(0) long revision,@NotBlank String confirmation) {}
-  @PostMapping("/observation-policy") public ObservationPolicyView enable(@Valid @RequestBody PolicyRequest r){return passive.enable(r.approved(),r.fingerprint());}
+  @PostMapping("/observation-policy") public ObservationPolicyView enable(@Valid @RequestBody PolicyRequest r){return passive.enable(r.approved(),r.fingerprint(),r.intervalSeconds());}
+  @GetMapping("/observation-policy") public ObservationPolicyView policy(){return passive.view();}
   @DeleteMapping("/observation-policy") public ObservationPolicyView disable(){return passive.disable();}
   @GetMapping("/deletion-preview") public DeletionPreview preview(){return inventory.deletionPreview();}
   @DeleteMapping("/{id}") public void delete(@PathVariable long id,@Valid @RequestBody DeleteRequest r){inventory.deleteRecord(id,r.version(),r.approved());}
