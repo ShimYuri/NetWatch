@@ -1,5 +1,59 @@
 # 연결 장비 누적 관측 이력
 
+## 2026-11-11 추가 구현 및 재검증
+
+최신 로컬 `feat/device-observation-history`의 기존 구현을 분석해 중복 모델을 추가하지 않았다. `DiscoveredDevice`는 여전히 세션 원본이고, 장비별 누적 기록은 이미 `ConnectedCandidate`와 `ConnectedObservation`으로 분리돼 있었다. `DiscoveredDeviceRepository`, `DiscoverySession`, `DiscoveryStore`, `DiscoveryService`, `DiscoveryController`, `WindowsDiscoveryReader`, Connected API/Provider/페이지 및 기존 Alert·STOMP 연동을 확인했다.
+
+`DiscoveryStore.append()`가 새 원본 저장과 누적 기록 반영을 같은 트랜잭션으로 처리하고, 기존 `/sync`는 저장된 세션을 30개씩 통합한다. 원본 관측 ID로 중복을 막고 `lastObservedAt`의 실제 과거 시각을 사용한다. 이관 시점을 과거 관측 날짜로 만들지 않는다. 이름과 원격 후보 식별 정책은 유지했다.
+
+이번 변경은 기존에 서버 프로퍼티로만 정하던 주기를 **사용자가 화면에서 설정하고 PostgreSQL에 저장**하도록 보완한 것이다.
+
+- 정책에 nullable `intervalSeconds`를 추가했다. 기존 행은 NULL을 서버 기본값 120초로 해석한다. 기존 스키마 확장 방식인 Hibernate update로 컬럼만 추가하고 데이터/테이블 초기화는 하지 않았다.
+- `GET /api/connected-devices/observation-policy`로 설정을 별도 조회할 수 있다. 기존 POST에 선택적인 `intervalSeconds`를 추가했으며 API/서비스에서 30~900초를 검증한다. 기존 요청에서 주기를 생략하면 저장된 값 또는 서버 기본값을 유지한다.
+- 화면에서 30초·1분·2분·5분·10분·15분을 선택한다. 저장된 별도 유효 주기도 표시할 수 있다. 개인 LAN 확인 후 저장하며, 실행 중에는 **자동 관측 설정 저장** 버튼을 표시한다. 설정 저장 자체는 네트워크 탐색을 실행하지 않는다.
+- 스케줄러는 5초마다 DB의 설정과 경과 시간을 확인하고, 실제 OS 수집은 설정 주기가 지난 경우에만 수행한다. 기준은 마지막 시도와 성공 시각 중 더 최근 시각이다. 실제 간격에는 조회 소요와 최대 약 5초의 확인 지연이 더해질 수 있다. 실패 후에도 같은 간격으로 재시도하고 기록은 보존한다.
+- 재시작해도 DB의 주기와 최근 수집 시각을 사용하므로 짧은 간격으로 중복 수집하지 않는다. 기존 승인 세대·네트워크 fingerprint·능동 탐색 승인 규칙을 유지한다.
+- 상세의 최초/마지막 시각과 횟수를 **관측**으로 명확히 표기하고 네 번째 탭을 **새 장비 후보**로 정리했다.
+
+### 식별 및 수동 병합 검토
+
+원격 후보는 네트워크와 IP·MAC 관측 조합을 보수적으로 유지한다. MAC이 없으면 같은 IP의 유일 후보에 주소 응답 근거를 붙일 수 있지만, 이것이 기기 동일성을 확정하거나 MAC 후보를 영구 병합하는 것은 아니다. DHCP·비공개 MAC 후보는 별도 보관하고 관련 가능성을 표시한다.
+
+현재 구조에서 후보 FK만 바꾸는 수동 병합은 다음 관측에서 이전 식별 키로 후보를 다시 생성할 수 있고, 압축된 관측 구간을 나중에 원래 기기별로 분리할 근거도 충분하지 않다. 안전한 병합에는 식별 별칭, 원래 후보의 귀속 이력, 충돌 확인과 되돌리기 모델이 필요하다. 따라서 이번에는 **수동 병합·분리 API를 추가하지 않고 기존 후보와 원본 이력을 모두 보존**했다. 병합 기능이 제공된 것으로 보고하지 않는다.
+
+### 실제 환경과 격리 테스트 결과
+
+실제 PostgreSQL에는 후보 **3개**가 누적돼 있었다. 기존 8080 서버를 유지하고 새 코드의 검증 서버는 모든 주기 수집을 끈 상태로 실행했다. 새 코드가 기존 레코드와 NULL 기본 주기 120초를 조회하는지 확인했다. 실제 설정값을 바꾸거나 장비 삭제·초기화·능동 범위 탐색을 실행하지 않았다.
+
+기존 실행 서버의 수동 관측은 2026-11-11 **20:03:44 → 20:05:50 KST**에 성공 시각이 갱신됐고, PC의 횟수는 **20 → 21회**로 증가했다. 모든 기존 후보 ID·최초 관측·사용자 이름은 유지됐다. 이는 실측 관측 누적 확인이며 새 5분 설정을 실제 LAN에서 기다려 검증한 결과는 아니다. 새 주기 저장·재시작·실패 재시도 경계는 격리된 H2 및 Mock으로 검증했다.
+
+| 검증 | 결과 |
+| --- | --- |
+| staged 백엔드 전체 테스트 | **161개**, 실패/오류 0 · 이전 155개 + 신규 6개 |
+| staged bootJar | 통과 |
+| staged 프론트엔드 테스트 | **60개** 통과, 주기 경계 검증 추가 |
+| staged TypeScript/Vite·ESLint | 통과 |
+| Chrome Mock | 기존 6개 흐름에 5분 선택·저장·재표시 추가, 모두 통과 |
+| Chrome 실제 읽기 전용 조회 | 실제 누적 기록·자동 관측 구간·알림·390px 화면 통과 |
+| JavaScript 예외 | 0건 |
+
+백엔드 신규 6개는 주기 영구 저장/서비스 재구성/기존 요청 호환, 120·300초 경계와 실패 재시도, 스케줄 중복 방지 및 재시작, 실제 과거 원본 날짜 유지, HTTP 범위 검증·조회 API를 검증한다. 기존 테스트에 DHCP, 비공개 MAC, MAC 없음, 재등록, 관제·Discovery·진단 및 WebSocket 회귀가 포함된다. 검증은 사용자 Dashboard 변경이 없는 실제 staged 트리의 별도 작업 디렉터리에서 수행했다. Windows 메모리를 고려한 단일 worker/JVM 제한은 검증용 init script에만 적용했다. 운영 설정이나 시스템 PowerShell 실행 정책은 변경하지 않았다.
+
+변경 파일:
+
+- 백엔드: `connected/ConnectedController.java`, `ObservationPolicy.java`, `ObservationPolicyView.java`, `PassiveObservationService.java`, `connected/ObservationHistoryTest.java`.
+- 프론트엔드: `src/api/connectedApi.ts`, `src/components/connected/AutomaticObservation.tsx`, `ConnectedDetail.tsx`, `connected.css`, `src/pages/ConnectedDevicesPage.tsx`, `src/utils/connected.ts`, `tests/connected.test.mjs`, `scripts/connected-browser-checks.mjs`, `browser-smoke.mjs`.
+- 문서: 이 파일과 `README.md`.
+
+커밋:
+
+- `5fafe7f` `feat: 자동 관측 주기를 영구 저장하고 재시작 후 수집 간격 유지` — 백엔드와 6개 회귀 테스트, 전체 161개·bootJar 통과.
+- `e42fd81` `feat: 연결 장비 자동 관측 주기 설정과 관측 용어 개선` — 주기 설정·관측 용어·Mock 검증, 60개·빌드·ESLint·Chrome 통과.
+
+기존 8080 백엔드는 작업 중 재시작하지 않았다. **새 주기 저장 기능을 사용하려면 해당 백엔드를 새 소스로 재빌드·재시작해야 한다.** 별도 검증 API/Vite는 종료한다. 기존 사용자 `DashboardPage.tsx` 수정과 백엔드 crash/replay 로그 8개는 수정·stage·커밋하지 않았다. push·merge는 하지 않았다.
+
+Neighbor는 전체 접속 명단이 아니며, 캐시만으로 온라인·Wi-Fi 연결·해제·동일 기기를 확정하지 않는다. 백엔드가 꺼진 구간의 관측을 생성하지 않는다. 실제 DHCP·MAC 변경은 강제하지 않았다. 기존 목록 1,000개/상세 100구간 표시 한계와 장기 대량 데이터 성능은 남아 있다. 아래는 2026-11-10 최초 구현 기록이다.
+
 검증일: 2026-11-10 · 작업 브랜치: `feat/device-observation-history`
 
 ## 기존 구현에서 확인한 사항
