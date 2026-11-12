@@ -12,8 +12,7 @@ export function TrafficProvider({ children }: { children: ReactNode }) {
   const [rows, setRows] = useState<TrafficSample[]>([])
   const [error, setError] = useState<string | null>(null)
   const merge = useCallback(
-    (incoming: TrafficSample[]) =>
-      setRows((current) => mergeTraffic(current, incoming)),
+    (incoming: TrafficSample[]) => setRows((current) => mergeTraffic(current, incoming)),
     [],
   )
   useEffect(() => subscribe?.((sample) => merge([sample])), [subscribe, merge])
@@ -35,11 +34,6 @@ export function TrafficProvider({ children }: { children: ReactNode }) {
     () => rows.filter((row) => devices.some((d) => d.id === row.deviceId)),
     [devices, rows],
   )
-  const value = useMemo(
-    () => ({ rows: visible, error, merge }),
-    [visible, error, merge],
-  )
-  return (
-    <TrafficContext.Provider value={value}>{children}</TrafficContext.Provider>
-  )
+  const value = useMemo(() => ({ rows: visible, error, merge }), [visible, error, merge])
+  return <TrafficContext.Provider value={value}>{children}</TrafficContext.Provider>
 }

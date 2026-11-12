@@ -36,13 +36,7 @@ export interface TrafficSample {
 export interface SnmpView {
   deviceId: number
   version: number
-  status:
-    | 'NOT_CONFIGURED'
-    | 'CONNECTED'
-    | 'TIMEOUT'
-    | 'AUTH_FAILED'
-    | 'UNSUPPORTED'
-    | 'STALE'
+  status: 'NOT_CONFIGURED' | 'CONNECTED' | 'TIMEOUT' | 'AUTH_FAILED' | 'UNSUPPORTED' | 'STALE'
   enabled: boolean
   configurationReady: boolean
   profileId: string | null

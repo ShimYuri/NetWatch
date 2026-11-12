@@ -17,11 +17,7 @@ import { EmptyState } from '../ui/PageState'
 import type { DeviceMetricMessage } from '../../types/monitoring'
 import './traffic.css'
 const noPingMetrics: DeviceMetricMessage[] = []
-export const TrafficPanel = memo(function TrafficPanel({
-  deviceId,
-}: {
-  deviceId?: number
-}) {
+export const TrafficPanel = memo(function TrafficPanel({ deviceId }: { deviceId?: number }) {
   const { devices, connectionVersion, now } = useMonitoring()
   const { rows, error, merge } = useTraffic()
   const [chosenDevice, setChosenDevice] = useState<number | null>(null)
@@ -61,29 +57,24 @@ export const TrafficPanel = memo(function TrafficPanel({
   const key = latest ? trafficKey(latest) : null
   const history = useMemo(
     () =>
-      rows.filter(
-        (s) =>
-          trafficKey(s) === key &&
-          Date.parse(s.counterAt) >= now - minutes * 60000,
-      ),
+      rows.filter((s) => trafficKey(s) === key && Date.parse(s.counterAt) >= now - minutes * 60000),
     [rows, key, now, minutes],
   )
   const stale = latest ? isTrafficStale(latest, now) : true
   const validRate = latest?.status === 'OK' && !stale
   return (
-    <section
-      className="traffic-panel panel"
-      aria-label="실측 인터페이스 트래픽"
-    >
+    <section className="traffic-panel panel" aria-label="실측 인터페이스 트래픽">
       <div className="panel-heading">
         <div>
           <span className="eyebrow">REAL INTERFACE THROUGHPUT</span>
           <h2>실시간 인터페이스 트래픽</h2>
         </div>
         <span className="source-badge">
-          {!latest ? '실측 출처 없음' : latest.dataSource === 'SNMP'
-            ? 'SNMP · 해당 인터페이스'
-            : 'LOCAL OS · 실행 PC'}
+          {!latest
+            ? '실측 출처 없음'
+            : latest.dataSource === 'SNMP'
+              ? 'SNMP · 해당 인터페이스'
+              : 'LOCAL OS · 실행 PC'}
         </span>
       </div>
       <div className="traffic-controls">
@@ -136,10 +127,7 @@ export const TrafficPanel = memo(function TrafficPanel({
             ))}
           </select>
         </label>
-        <button
-          className="button secondary"
-          onClick={() => setRetry((n) => n + 1)}
-        >
+        <button className="button secondary" onClick={() => setRetry((n) => n + 1)}>
           이력 새로고침
         </button>
       </div>
@@ -151,8 +139,7 @@ export const TrafficPanel = memo(function TrafficPanel({
       </p>
       {(error || loadError) && (
         <div className="notice warning" role="alert">
-          {loadError ?? error} 마지막 관측은 유지하며 최신값으로 간주하지
-          않습니다.
+          {loadError ?? error} 마지막 관측은 유지하며 최신값으로 간주하지 않습니다.
         </div>
       )}
       {!latest ? (
@@ -173,27 +160,17 @@ export const TrafficPanel = memo(function TrafficPanel({
                   ? '● ' + trafficStatusLabel.OK
                   : '⚠ ' + trafficStatusLabel[latest.status]}
             </span>
-            <time dateTime={latest.counterAt}>
-              마지막 측정 {formatDate(latest.counterAt)}
-            </time>
+            <time dateTime={latest.counterAt}>마지막 측정 {formatDate(latest.counterAt)}</time>
           </div>
           <div className="traffic-readings">
             <div>
               <span>↓ 수신 RX</span>
-              <strong>
-                {validRate
-                ? formatMbps(latest.rxMbps)
-                  : '데이터 없음'}
-              </strong>
+              <strong>{validRate ? formatMbps(latest.rxMbps) : '데이터 없음'}</strong>
               <small>누적 {formatBytes(latest.rxBytes)}</small>
             </div>
             <div>
               <span>↑ 송신 TX</span>
-              <strong>
-                {validRate
-                ? formatMbps(latest.txMbps)
-                  : '데이터 없음'}
-              </strong>
+              <strong>{validRate ? formatMbps(latest.txMbps) : '데이터 없음'}</strong>
               <small>누적 {formatBytes(latest.txBytes)}</small>
             </div>
             <div>
@@ -207,9 +184,7 @@ export const TrafficPanel = memo(function TrafficPanel({
               </small>
             </div>
           </div>
-          {latest.errorCode && (
-            <p className="traffic-error">수집 오류: {latest.errorCode}</p>
-          )}
+          {latest.errorCode && <p className="traffic-error">수집 오류: {latest.errorCode}</p>}
           <LiveMetricChart
             deviceName={device?.name ?? '선택 장비'}
             collectionMode={device?.collectionMode ?? 'PING'}
@@ -217,9 +192,8 @@ export const TrafficPanel = memo(function TrafficPanel({
             trafficHistory={history}
           />
           <p className="traffic-scope-note">
-            실제 카운터 시각 차이로 계산 · 첫 표본/초기화/30초 초과 공백은 속도
-            없음 · 선이 끊긴 구간은 미측정 · 조회 최대 2,000개, 브라우저 전체
-            최대 4,096개 표본
+            실제 카운터 시각 차이로 계산 · 첫 표본/초기화/30초 초과 공백은 속도 없음 · 선이 끊긴
+            구간은 미측정 · 조회 최대 2,000개, 브라우저 전체 최대 4,096개 표본
           </p>
         </>
       )}
@@ -230,9 +204,8 @@ export function TrafficMini({ deviceId }: { deviceId: number }) {
   const { rows } = useTraffic()
   const { now } = useMonitoring()
   const latest =
-    latestInterfaces(rows.filter((s) => s.deviceId === deviceId)).find(
-      (s) => s.primaryInterface,
-    ) ?? latestInterfaces(rows.filter((s) => s.deviceId === deviceId))[0]
+    latestInterfaces(rows.filter((s) => s.deviceId === deviceId)).find((s) => s.primaryInterface) ??
+    latestInterfaces(rows.filter((s) => s.deviceId === deviceId))[0]
   if (!latest)
     return (
       <p className="inspector-source-note">

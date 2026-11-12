@@ -11,11 +11,7 @@ export type DiscoveryState =
   | 'NETWORK_CHANGED'
   | 'FAILED'
   | 'INTERRUPTED'
-export type DiscoveryMethod =
-  | 'NEIGHBOR_CACHE'
-  | 'LOCAL_INTERFACE'
-  | 'GATEWAY'
-  | 'ICMP'
+export type DiscoveryMethod = 'NEIGHBOR_CACHE' | 'LOCAL_INTERFACE' | 'GATEWAY' | 'ICMP'
 export type DiscoveryResponseStatus =
   | 'CACHE_ONLY'
   | 'LOCAL_OBSERVED'

@@ -40,7 +40,14 @@ export interface DeviceMetricChartPoint {
   networkOutMbps?: number | null
 }
 export type SocketConnectionStatus = 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'
-export type MonitoringEventType = 'DEVICE_DOWN' | 'CPU_HIGH' | 'MEMORY_HIGH' | 'LATENCY_HIGH' | 'PACKET_LOSS_HIGH' | 'STATUS_CHANGED' | 'COLLECTION_ERROR'
+export type MonitoringEventType =
+  | 'DEVICE_DOWN'
+  | 'CPU_HIGH'
+  | 'MEMORY_HIGH'
+  | 'LATENCY_HIGH'
+  | 'PACKET_LOSS_HIGH'
+  | 'STATUS_CHANGED'
+  | 'COLLECTION_ERROR'
 export type MonitoringEventSeverity = 'INFO' | 'WARNING' | 'CRITICAL'
 export type MonitoringEventStatus = 'ACTIVE' | 'RECOVERED'
 export interface MonitoringEventMessage {

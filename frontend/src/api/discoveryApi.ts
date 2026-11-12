@@ -2,9 +2,7 @@ import { api } from './client'
 import { parseDiscoveryScope, parseDiscoverySession } from '../utils/discovery'
 
 export async function getDiscoveryScope(signal: AbortSignal) {
-  return parseDiscoveryScope(
-    (await api.get<unknown>('/discovery/scope', { signal })).data,
-  )
+  return parseDiscoveryScope((await api.get<unknown>('/discovery/scope', { signal })).data)
 }
 export async function getDiscoveryHistory(signal: AbortSignal) {
   const data = (await api.get<unknown>('/discovery/sessions', { signal })).data
@@ -17,20 +15,12 @@ export async function getDiscoverySession(id: number, signal: AbortSignal) {
     (await api.get<unknown>(`/discovery/sessions/${id}`, { signal })).data,
   )
 }
-export async function startPassiveDiscovery(
-  fingerprint: string,
-  signal: AbortSignal,
-) {
+export async function startPassiveDiscovery(fingerprint: string, signal: AbortSignal) {
   return parseDiscoverySession(
-    (await api.post<unknown>('/discovery/passive', { fingerprint }, { signal }))
-      .data,
+    (await api.post<unknown>('/discovery/passive', { fingerprint }, { signal })).data,
   )
 }
-export async function startActiveDiscovery(
-  fingerprint: string,
-  cidr: string,
-  signal: AbortSignal,
-) {
+export async function startActiveDiscovery(fingerprint: string, cidr: string, signal: AbortSignal) {
   return parseDiscoverySession(
     (
       await api.post<unknown>(

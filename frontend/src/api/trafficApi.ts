@@ -9,11 +9,7 @@ function samples(data: unknown): TrafficSample[] {
 export async function getLatestTraffic(signal: AbortSignal) {
   return samples((await api.get<unknown>('/traffic/latest', { signal })).data)
 }
-export async function getTraffic(
-  id: number,
-  minutes: number,
-  signal: AbortSignal,
-) {
+export async function getTraffic(id: number, minutes: number, signal: AbortSignal) {
   return samples(
     (
       await api.get<unknown>(`/devices/${id}/traffic`, {
@@ -28,14 +24,9 @@ function snmp(data: unknown): SnmpView {
   const value = data as Record<string, unknown>
   if (
     !Number.isSafeInteger(value.version) ||
-    ![
-      'NOT_CONFIGURED',
-      'CONNECTED',
-      'TIMEOUT',
-      'AUTH_FAILED',
-      'UNSUPPORTED',
-      'STALE',
-    ].includes(String(value.status)) ||
+    !['NOT_CONFIGURED', 'CONNECTED', 'TIMEOUT', 'AUTH_FAILED', 'UNSUPPORTED', 'STALE'].includes(
+      String(value.status),
+    ) ||
     typeof value.enabled !== 'boolean' ||
     typeof value.configurationReady !== 'boolean' ||
     typeof value.networkFingerprint !== 'string'
@@ -68,7 +59,5 @@ export async function testSnmp(id: number, signal: AbortSignal) {
   )
 }
 export async function disableSnmp(id: number, signal: AbortSignal) {
-  return snmp(
-    (await api.delete<unknown>(`/devices/${id}/snmp`, { signal })).data,
-  )
+  return snmp((await api.delete<unknown>(`/devices/${id}/snmp`, { signal })).data)
 }

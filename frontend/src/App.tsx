@@ -15,17 +15,35 @@ const ConnectedDevicesPage = lazy(() => import('./pages/ConnectedDevicesPage'))
 const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage'))
 
 function App() {
-  return <MonitoringProvider><ConnectedProvider><TrafficProvider><Routes>
-    <Route element={<AppLayout />}>
-      <Route path="/" element={<DashboardPage />} />
-      <Route path="/devices" element={<DevicesPage />} />
-      <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
-      <Route path="/alerts" element={<AlertsPage />} />
-      <Route path="/diagnostics" element={<DiagnosticsPage />} />
-      <Route path="/discovery" element={<DiscoveryPage />} />
-      <Route path="/connected-devices" element={<ConnectedDevicesPage />} />
-      <Route path="*" element={<div className="empty-state"><h1>페이지를 찾을 수 없습니다</h1><Link className="button primary" to="/">대시보드로 이동</Link></div>} />
-    </Route>
-  </Routes></TrafficProvider></ConnectedProvider></MonitoringProvider>
+  return (
+    <MonitoringProvider>
+      <ConnectedProvider>
+        <TrafficProvider>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/devices" element={<DevicesPage />} />
+              <Route path="/devices/:deviceId" element={<DeviceDetailPage />} />
+              <Route path="/alerts" element={<AlertsPage />} />
+              <Route path="/diagnostics" element={<DiagnosticsPage />} />
+              <Route path="/discovery" element={<DiscoveryPage />} />
+              <Route path="/connected-devices" element={<ConnectedDevicesPage />} />
+              <Route
+                path="*"
+                element={
+                  <div className="empty-state">
+                    <h1>페이지를 찾을 수 없습니다</h1>
+                    <Link className="button primary" to="/">
+                      대시보드로 이동
+                    </Link>
+                  </div>
+                }
+              />
+            </Route>
+          </Routes>
+        </TrafficProvider>
+      </ConnectedProvider>
+    </MonitoringProvider>
+  )
 }
 export default App

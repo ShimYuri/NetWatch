@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 
-// HTTP와 소켓 프레임을 테스트 전용으로 공급한다. 실제 장비에 SNMP를 보내지 않는다.
 export async function runTrafficChecks(qa) {
   const {
     call,
@@ -153,8 +152,7 @@ export async function runTrafficChecks(qa) {
             profileId: null,
           }
         : view
-    } else if (/\/api\/devices\/\d+$/.test(path))
-      body = path.endsWith('/701') ? local : router
+    } else if (/\/api\/devices\/\d+$/.test(path)) body = path.endsWith('/701') ? local : router
     else if (path.endsWith('/quality')) {
       code = 503
       body = { message: 'Mock Ping 품질 조회 생략' }
@@ -171,13 +169,13 @@ export async function runTrafficChecks(qa) {
     })
   })
   await call('Fetch.enable', {
-    patterns: ['*://*/api/traffic*', '*://*/api/devices*'].map(
-      (urlPattern) => ({ urlPattern, requestStage: 'Request' }),
-    ),
+    patterns: ['*://*/api/traffic*', '*://*/api/devices*'].map((urlPattern) => ({
+      urlPattern,
+      requestStage: 'Request',
+    })),
   })
   await call('Page.addScriptToEvaluateOnNewDocument', {
-    source:
-      `window.__qaSentFrames=[]; const trafficSend=WebSocket.prototype.send; WebSocket.prototype.send=function(s){window.__qaSentFrames.push(String(s));return trafficSend.call(this,s)};
+    source: `window.__qaSentFrames=[]; const trafficSend=WebSocket.prototype.send; WebSocket.prototype.send=function(s){window.__qaSentFrames.push(String(s));return trafficSend.call(this,s)};
       const TrafficMockSocket=window.WebSocket;window.WebSocket=class extends TrafficMockSocket {constructor(...args){super(...args);this.addEventListener('message',event=>{const frame=String(event.data);if(frame.includes('destination:/topic/traffic')){try{const sample=JSON.parse(frame.substring(frame.indexOf(String.fromCharCode(10,10))+2).split(String.fromCharCode(0))[0]);if(![701,702].includes(sample.deviceId))event.stopImmediatePropagation()}catch{}}})}}`,
   })
   async function deliver(row) {
@@ -213,13 +211,9 @@ export async function runTrafficChecks(qa) {
   await deliver(sample(801, -5))
   await deliver(latest)
   assert.ok(
-    await evaluate(
-      "document.querySelector('.traffic-readings').textContent.includes('2.4 Mbps')",
-    ),
+    await evaluate("document.querySelector('.traffic-readings').textContent.includes('2.4 Mbps')"),
   )
-  checks.push(
-    'Dashboard 실측 출처·WAN 구분 · 기존 소켓 갱신 · 중복/역순 메시지 보호',
-  )
+  checks.push('Dashboard 실측 출처·WAN 구분 · 기존 소켓 갱신 · 중복/역순 메시지 보호')
   await screenshot('traffic-dashboard.png')
   await navigate('/devices/702')
   await waitFor(
@@ -227,12 +221,8 @@ export async function runTrafficChecks(qa) {
     'SNMP 상태와 기본 관제 유지',
   )
   assert.equal(enablePosts, 0)
-  assert.equal(
-    await evaluate("document.querySelector('.snmp-actions .primary').disabled"),
-    true,
-  )
+  assert.equal(await evaluate("document.querySelector('.snmp-actions .primary').disabled"), true)
   await evaluate("document.querySelector('.snmp-consent input').click()")
-  // 같은 LAN에서 대상 IP와 프로필만 바뀌어도 이전 체크 상태를 재사용하지 않는다.
   view = { ...view, version: 1, expectedIp: '192.168.50.3', profileId: 'updated-profile' }
   router.ipAddress = view.expectedIp
   await waitFor(
@@ -261,9 +251,7 @@ export async function runTrafficChecks(qa) {
   )
   assert.equal(testPosts, 1)
   assert.ok(
-    await evaluate(
-      "document.querySelector('.page-heading').textContent.includes('정상')",
-    ),
+    await evaluate("document.querySelector('.page-heading').textContent.includes('정상')"),
     'SNMP 오류가 Ping 장애로 바뀌지 않음',
   )
   await screenshot('traffic-snmp-detail.png')
@@ -281,18 +269,14 @@ export async function runTrafficChecks(qa) {
     'PC 상세 실측 동기화',
   )
   await setField('[aria-label="트래픽 조회 기간"]', '60')
-  await evaluate(
-    'window.__realNow=Date.now;Date.now=()=>window.__realNow()+45000',
-  )
+  await evaluate('window.__realNow=Date.now;Date.now=()=>window.__realNow()+45000')
   await waitFor(
     "document.querySelector('.traffic-state')?.textContent.includes('갱신 중단') && document.querySelector('.traffic-readings')?.textContent.includes('데이터 없음')",
     '수집 중단 값과 0 구분',
     12000,
   )
   await evaluate('Date.now=window.__realNow')
-  checks.push(
-    '장비 상세/기간 조회 · 최신성 판단 · 수집 공백을 0 Mbps로 표시하지 않음',
-  )
+  checks.push('장비 상세/기간 조회 · 최신성 판단 · 수집 공백을 0 Mbps로 표시하지 않음')
   await call('Emulation.setDeviceMetricsOverride', {
     width: 390,
     height: 844,
@@ -317,8 +301,6 @@ export async function runTrafficChecks(qa) {
     "window.__qaSockets.filter(s=>s.url.endsWith('/ws')&&s.readyState===1).length===1",
     '기존 단일 소켓 유지',
   )
-  checks.push(
-    '390px 반응형 · API 오류/기존값 보존 · 단일 WebSocket · POST 재전송 없음',
-  )
+  checks.push('390px 반응형 · API 오류/기존값 보존 · 단일 WebSocket · POST 재전송 없음')
   assert.deepEqual(errors, [])
 }

@@ -1,6 +1,10 @@
 import { createContext, useContext } from 'react'
 import type { Device } from '../types/device'
-import type { DeviceMetricMessage, MonitoringEventMessage, SocketConnectionStatus } from '../types/monitoring'
+import type {
+  DeviceMetricMessage,
+  MonitoringEventMessage,
+  SocketConnectionStatus,
+} from '../types/monitoring'
 
 export interface MonitoringState {
   devices: Device[]

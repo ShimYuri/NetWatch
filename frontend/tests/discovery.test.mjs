@@ -7,10 +7,7 @@ import {
   filterDiscoveryCandidates,
   discoveryProgress,
 } from '../src/utils/discovery.ts'
-import {
-  defaultTopologyPositions,
-  emptyTopology,
-} from '../src/utils/topologyLayout.ts'
+import { defaultTopologyPositions, emptyTopology } from '../src/utils/topologyLayout.ts'
 
 const time = '2026-11-09T00:00:00Z'
 const candidate = (extra = {}) => ({
@@ -68,10 +65,7 @@ test('IP가 같고 MAC이 다른 관측을 별도 행으로 유지한다', () =>
     candidate({ macAddress: '02-11-22-33-44-55' }),
     candidate({ id: 2, macAddress: '02-11-22-33-44-56' }),
   ]
-  assert.equal(
-    parseDiscoverySession(session({ candidates: rows })).candidates.length,
-    2,
-  )
+  assert.equal(parseDiscoverySession(session({ candidates: rows })).candidates.length, 2)
 })
 test('잘못된 IP·진행 상태·음수 수치와 중복 ID 응답을 거부한다', () => {
   for (const extra of [
@@ -89,14 +83,9 @@ test('낮은 버전의 늦은 응답은 완료/취소 상태를 되돌리지 않
 })
 test('동일 버전이어도 관제 등록 연계의 새 상태를 반영한다', () => {
   const updated = session({
-    candidates: [
-      candidate({ monitoredDeviceId: 9, registrationState: 'EXISTING_IP' }),
-    ],
+    candidates: [candidate({ monitoredDeviceId: 9, registrationState: 'EXISTING_IP' })],
   })
-  assert.equal(
-    mergeDiscovery(session(), updated).candidates[0].monitoredDeviceId,
-    9,
-  )
+  assert.equal(mergeDiscovery(session(), updated).candidates[0].monitoredDeviceId, 9)
 })
 test('검색·응답 상태 필터와 취소된 부분 진행률을 정확히 표시한다', () => {
   const rows = [
@@ -108,14 +97,8 @@ test('검색·응답 상태 필터와 취소된 부분 진행률을 정확히 �
       responseStatus: 'NO_RESPONSE',
     }),
   ]
-  assert.equal(
-    filterDiscoveryCandidates(rows, '.50.3', 'NO_RESPONSE').length,
-    1,
-  )
-  assert.equal(
-    discoveryProgress(session({ state: 'CANCELLED', processedCount: 2 })),
-    40,
-  )
+  assert.equal(filterDiscoveryCandidates(rows, '.50.3', 'NO_RESPONSE').length, 1)
+  assert.equal(discoveryProgress(session({ state: 'CANCELLED', processedCount: 2 })), 40)
 })
 test('동시성·요청 속도와 승인 식별자가 잘못된 범위 응답을 거부한다', () => {
   const options = {
@@ -146,9 +129,7 @@ test('동시성·요청 속도와 승인 식별자가 잘못된 범위 응답을
   )
 })
 test('종류 미확인 관제 장비도 배치하며 같은 서브넷의 링크를 생성하지 않는다', () => {
-  const layout = defaultTopologyPositions([
-    { id: 1, type: 'UNKNOWN', ipAddress: '192.168.50.2' },
-  ])
+  const layout = defaultTopologyPositions([{ id: 1, type: 'UNKNOWN', ipAddress: '192.168.50.2' }])
   assert.ok(Number.isFinite(layout['1@192.168.50.2'].x))
   assert.deepEqual(emptyTopology().links, [])
 })

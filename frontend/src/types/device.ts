@@ -1,5 +1,11 @@
 export type DeviceType = 'ROUTER' | 'SWITCH' | 'SERVER' | 'COMPUTER' | 'UNKNOWN'
-export type DeviceStatus = 'UNKNOWN' | 'ONLINE' | 'WARNING' | 'CRITICAL' | 'OFFLINE' | 'COLLECTION_ERROR'
+export type DeviceStatus =
+  | 'UNKNOWN'
+  | 'ONLINE'
+  | 'WARNING'
+  | 'CRITICAL'
+  | 'OFFLINE'
+  | 'COLLECTION_ERROR'
 export type CollectionMode = 'PING' | 'LOCAL_INTERFACE' | 'SIMULATION'
 export type SimulationScenario = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'DOWN'
 
@@ -23,4 +29,13 @@ export interface Device {
   consecutiveFailures?: number
 }
 
-export type DeviceRequest = Pick<Device, 'name' | 'type' | 'ipAddress' | 'hostname' | 'snmpEnabled' | 'collectionMode' | 'simulationScenario'>
+export type DeviceRequest = Pick<
+  Device,
+  | 'name'
+  | 'type'
+  | 'ipAddress'
+  | 'hostname'
+  | 'snmpEnabled'
+  | 'collectionMode'
+  | 'simulationScenario'
+>

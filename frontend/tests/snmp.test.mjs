@@ -19,7 +19,8 @@ test('동일 LAN의 다른 IP·프로필·프로토콜·장비에는 기존 SNMP
     { protocol: 'V2C' },
     { deviceId: 3 },
     { networkFingerprint: 'different-lan' },
-  ]) assert.notEqual(snmpApprovalKey({ ...view, ...changed }), approved)
+  ])
+    assert.notEqual(snmpApprovalKey({ ...view, ...changed }), approved)
   assert.equal(snmpApprovalKey({ ...view, version: 4 }), approved)
 })
 
