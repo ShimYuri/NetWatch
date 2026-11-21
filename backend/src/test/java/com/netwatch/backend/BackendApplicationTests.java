@@ -8,6 +8,14 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class BackendApplicationTests {
 
+	@org.springframework.beans.factory.annotation.Autowired
+	org.springframework.core.env.Environment environment;
+
+	@Test
+	void defaultsToLoopbackForLocalOnlyApis() {
+		org.junit.jupiter.api.Assertions.assertEquals("127.0.0.1",environment.getProperty("server.address"));
+	}
+
 	@Test
 	void contextLoads() {
 	}

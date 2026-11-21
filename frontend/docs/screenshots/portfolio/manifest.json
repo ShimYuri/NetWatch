@@ -1,0 +1,66 @@
+[
+    {
+        "source":  "REAL_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "61ce12ae046907c39217004f4d04bb7d336031c5e9ec5434c2ae10628d578143",
+        "height":  1100,
+        "file":  "dashboard.png"
+    },
+    {
+        "source":  "REAL_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "ca1af0fb249e2122664006674d2e96fb9589cffb9d3c06deda6c5282ebf77c69",
+        "height":  1100,
+        "file":  "topology.png"
+    },
+    {
+        "source":  "REAL_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "c803c0661c7537d95eaf175598686763c635c50dbbf391a3be1b71c3d5440865",
+        "height":  1100,
+        "file":  "traffic.png"
+    },
+    {
+        "source":  "REAL_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "8fb64a0825b0e7ebf1c19ab6ae649516787faf4916fb7aa8374bab019a8aaf32",
+        "height":  1100,
+        "file":  "connected-devices.png"
+    },
+    {
+        "source":  "REAL_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "cc01d26d339831a25b052b681ab21254df880c3f5adea29d5d896cc0325ce48d",
+        "height":  1100,
+        "file":  "diagnostics.png"
+    },
+    {
+        "source":  "REAL_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "f5262a1fbb6ea5e505413e4281719b5a838e800ba9df0b5f4bfd88da82b22488",
+        "height":  1100,
+        "file":  "alerts.png"
+    },
+    {
+        "source":  "H2_SIMULATION_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "4c13bb0c0e5cd4307f9acc99ac90ef7a1a7a906d71106fe095056e0013ee41c9",
+        "height":  1100,
+        "file":  "demo-dashboard.png"
+    },
+    {
+        "source":  "H2_SIMULATION_MASKED",
+        "width":  1440,
+        "dateKST":  "2026-11-12",
+        "sha256":  "d0eab9da984582d1cafdcc3accacdec672909e6c5dda8af09142c77896fe4d65",
+        "height":  1100,
+        "file":  "demo-alerts.png"
+    }
+]

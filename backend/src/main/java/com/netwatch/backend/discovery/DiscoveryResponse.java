@@ -46,7 +46,7 @@ public record DiscoveryResponse(
       Long monitoredDeviceId,
       String registrationState) {}
 
-  static DiscoveryResponse from(DiscoverySession s, List<Candidate> candidates) {
+  public static DiscoveryResponse from(DiscoverySession s, List<Candidate> candidates) {
     return new DiscoveryResponse(
         s.id,
         s.version,

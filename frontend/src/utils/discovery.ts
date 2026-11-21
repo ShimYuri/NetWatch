@@ -35,8 +35,7 @@ const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 const integer = (v: unknown): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
-const date = (v: unknown): v is string =>
-  typeof v === 'string' && Number.isFinite(Date.parse(v))
+const date = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v))
 const nullableDate = (v: unknown) => v === null || date(v)
 const nullableString = (v: unknown) => v === null || typeof v === 'string'
 function isCandidate(v: unknown): v is DiscoveryCandidate {
@@ -48,9 +47,7 @@ function isCandidate(v: unknown): v is DiscoveryCandidate {
     isIPv4(v.ipAddress) &&
     nullableString(v.macAddress) &&
     nullableString(v.name) &&
-    ['ROUTER', 'SWITCH', 'SERVER', 'COMPUTER', 'UNKNOWN'].includes(
-      String(v.type),
-    ) &&
+    ['ROUTER', 'SWITCH', 'SERVER', 'COMPUTER', 'UNKNOWN'].includes(String(v.type)) &&
     Object.hasOwn(discoveryMethodLabel, String(v.method)) &&
     Object.hasOwn(discoveryResponseLabel, String(v.responseStatus)) &&
     nullableString(v.neighborState) &&
@@ -59,8 +56,7 @@ function isCandidate(v: unknown): v is DiscoveryCandidate {
     (v.latencyMs === null || integer(v.latencyMs)) &&
     date(v.discoveredAt) &&
     date(v.lastObservedAt) &&
-    (v.monitoredDeviceId === null ||
-      (integer(v.monitoredDeviceId) && v.monitoredDeviceId > 0)) &&
+    (v.monitoredDeviceId === null || (integer(v.monitoredDeviceId) && v.monitoredDeviceId > 0)) &&
     ['NONE', 'EXISTING_IP', 'ARCHIVED_IP'].includes(String(v.registrationState))
   )
 }
@@ -118,13 +114,9 @@ export function parseDiscoveryScope(v: unknown): DiscoveryScopeResponse {
     !nullableString(v.scope.blockedReason) ||
     !integer(v.scope.targetCount) ||
     v.scope.targetCount > 254 ||
-    ![
-      'concurrency',
-      'requestsPerSecond',
-      'probeTimeoutMs',
-      'totalTimeoutMs',
-      'cooldownMs',
-    ].every((k) => integer(v[k])) ||
+    !['concurrency', 'requestsPerSecond', 'probeTimeoutMs', 'totalTimeoutMs', 'cooldownMs'].every(
+      (k) => integer(v[k]),
+    ) ||
     (v.concurrency as number) < 1 ||
     (v.concurrency as number) > 4 ||
     (v.requestsPerSecond as number) < 1 ||
@@ -133,13 +125,8 @@ export function parseDiscoveryScope(v: unknown): DiscoveryScopeResponse {
     throw new Error('탐색 범위와 제한 설정을 확인할 수 없습니다.')
   return v as unknown as DiscoveryScopeResponse
 }
-export function mergeDiscovery(
-  current: DiscoverySession | null,
-  incoming: DiscoverySession,
-) {
-  return current?.id === incoming.id && current.version > incoming.version
-    ? current
-    : incoming
+export function mergeDiscovery(current: DiscoverySession | null, incoming: DiscoverySession) {
+  return current?.id === incoming.id && current.version > incoming.version ? current : incoming
 }
 export function filterDiscoveryCandidates(
   rows: DiscoveryCandidate[],
@@ -147,16 +134,11 @@ export function filterDiscoveryCandidates(
   status: string,
 ) {
   return rows.filter(
-    (c) =>
-      c.ipAddress.includes(query.trim()) &&
-      (!status || c.responseStatus === status),
+    (c) => c.ipAddress.includes(query.trim()) && (!status || c.responseStatus === status),
   )
 }
 export function discoveryProgress(session: DiscoverySession) {
   return session.totalCount
-    ? Math.min(
-        100,
-        Math.floor((session.processedCount * 100) / session.totalCount),
-      )
+    ? Math.min(100, Math.floor((session.processedCount * 100) / session.totalCount))
     : 0
 }

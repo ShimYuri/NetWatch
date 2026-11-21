@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  enableSnmp,
-  getSnmp,
-  testSnmp,
-  disableSnmp,
-} from '../../api/trafficApi'
+import { enableSnmp, getSnmp, testSnmp, disableSnmp } from '../../api/trafficApi'
 import { getApiError } from '../../api/client'
 import { useMonitoring } from '../../context/MonitoringContext'
 import type { SnmpView } from '../../types/traffic'
 import { formatDate } from '../../utils/format'
+import { mergeSnmpView, snmpApprovalKey } from '../../utils/snmp'
 import './traffic.css'
 const labels = {
   NOT_CONFIGURED: '미설정 · 요청 없음',
@@ -26,6 +22,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(0)
   const request = useRef<AbortController | null>(null)
+  const approvalKey = view ? snmpApprovalKey(view) : null
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
     const controller = new AbortController()
@@ -34,16 +31,13 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
       try {
         const incoming = await getSnmp(deviceId, controller.signal)
         if (!controller.signal.aborted) {
-          setView((current) =>
-            current && current.version > incoming.version ? current : incoming,
-          )
+          setView((current) => mergeSnmpView(current, incoming))
           setError(null)
         }
       } catch (cause) {
         if (!controller.signal.aborted) setError(getApiError(cause))
       } finally {
-        if (!controller.signal.aborted)
-          timer = setTimeout(() => void load(), 5000)
+        if (!controller.signal.aborted) timer = setTimeout(() => void load(), 5000)
       }
     }
     void load()
@@ -53,12 +47,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
     }
   }, [deviceId, retry])
   async function action(kind: 'enable' | 'test' | 'disable') {
-    if (
-      !view ||
-      busy ||
-      (kind === 'enable' && approval !== view.networkFingerprint)
-    )
-      return
+    if (!view || busy || (kind === 'enable' && approval !== approvalKey)) return
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
@@ -70,7 +59,7 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
             ? await testSnmp(deviceId, controller.signal)
             : await disableSnmp(deviceId, controller.signal)
       if (!controller.signal.aborted) {
-        setView(result)
+        setView((current) => mergeSnmpView(current, result))
         setApproval(null)
         setError(null)
         await refresh()
@@ -91,15 +80,12 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
           <span className="eyebrow">READ-ONLY DEVICE TELEMETRY</span>
           <h2>SNMP 상세 관제</h2>
         </div>
-        <span className="source-badge">
-          {view ? labels[view.status] : '상태 조회 중'}
-        </span>
+        <span className="source-badge">{view ? labels[view.status] : '상태 조회 중'}</span>
       </div>
       <div className="snmp-content">
         <p>
-          Ping 관제와 별개로 IF-MIB를 읽습니다. 지원 여부가 확인되지 않은
-          장비에는 요청하지 않습니다. GAPD-7300의 SNMP 지원은 확인되지
-          않았습니다.
+          Ping 관제와 별개로 IF-MIB를 읽습니다. 지원 여부가 확인되지 않은 장비에는 요청하지
+          않습니다. GAPD-7300의 SNMP 지원은 확인되지 않았습니다.
         </p>
         {error && (
           <div className="notice warning" role="alert">
@@ -109,6 +95,10 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
         {view && (
           <>
             <dl className="snmp-facts">
+              <div>
+                <dt>승인 대상 IP</dt>
+                <dd>{view.expectedIp}</dd>
+              </div>
               <div>
                 <dt>서버 프로필</dt>
                 <dd>{view.profileId ?? '미설정'}</dd>
@@ -136,47 +126,34 @@ export function SnmpPanel({ deviceId }: { deviceId: number }) {
                 </dd>
               </div>
             </dl>
-            {view.sysDescr && (
-              <p className="snmp-description">sysDescr: {view.sysDescr}</p>
-            )}
-            {view.errorCode && (
-              <p className="traffic-error">수집 결과: {view.errorCode}</p>
-            )}
+            {view.sysDescr && <p className="snmp-description">sysDescr: {view.sysDescr}</p>}
+            {view.errorCode && <p className="traffic-error">수집 결과: {view.errorCode}</p>}
             {!view.configurationReady && (
               <div className="notice">
-                서버의 환경 변수·외부 설정에 장비 ID, 확인된 IP, SNMPv3 자격
-                증명을 먼저 지정하세요. 비밀번호 입력·조회 API는 제공하지
-                않습니다. 설정만으로 통신하지 않으며, 아래에서 별도 승인해야
-                합니다. CPU·메모리는 현재 수집 미지원입니다.
+                서버의 환경 변수·외부 설정에 장비 ID, 확인된 IP, SNMPv3 자격 증명을 먼저 지정하세요.
+                비밀번호 입력·조회 API는 제공하지 않습니다. 설정만으로 통신하지 않으며, 아래에서
+                별도 승인해야 합니다. CPU·메모리는 현재 수집 미지원입니다.
               </div>
             )}
             {view.configurationReady && (
               <label className="snmp-consent">
                 <input
                   type="checkbox"
-                  checked={approval === view.networkFingerprint}
+                  checked={approval === approvalKey}
                   disabled={busy}
-                  onChange={(e) =>
-                    setApproval(
-                      e.target.checked ? view.networkFingerprint : null,
-                    )
-                  }
+                  onChange={(e) => setApproval(e.target.checked ? approvalKey : null)}
                 />
                 <span>
-                  이 장비의 관리 권한과 SNMP 지원을 확인했으며, 현재 개인
-                  LAN에서 읽기 전용 연결 테스트와 10초 이상 간격의 주기 수집을
-                  승인합니다. 네트워크가 바뀌면 다시 승인합니다.
+                  이 장비의 관리 권한과 SNMP 지원을 확인했으며, 현재 개인 LAN에서 읽기 전용 연결
+                  테스트와 10초 이상 간격의 주기 수집을 승인합니다. 네트워크가 바뀌면 다시
+                  승인합니다.
                 </span>
               </label>
             )}
             <div className="snmp-actions">
               <button
                 className="button primary"
-                disabled={
-                  busy ||
-                  !view.configurationReady ||
-                  approval !== view.networkFingerprint
-                }
+                disabled={busy || !view.configurationReady || approval !== approvalKey}
                 onClick={() => void action('enable')}
               >
                 {busy ? '수집 처리 중…' : '승인 후 연결 테스트·수집'}

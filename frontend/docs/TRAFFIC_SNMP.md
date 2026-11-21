@@ -2,6 +2,8 @@
 
 작업 브랜치: `feat/traffic-snmp-monitoring` · 2026-11-10
 
+최신 재검증과 SNMP 승인 범위 보완은 [구현 확인 보고서](TRAFFIC_SNMP_REVIEW.md)를 참조한다. 아래 검증 횟수와 실측값은 최초 구현 시점의 기록이다.
+
 ## 구현 범위
 
 기존 Device CRUD, Ping 상태 판정, Diagnostics, Discovery, 다크 UI, 토폴로지, STOMP 연결을 유지했다. Ping 표본을 CPU·메모리·트래픽으로 해석하지 않고 **인터페이스 트래픽을 별도 메트릭으로 추가**했다.
@@ -155,10 +157,10 @@ npm.cmd run test:browser -- --traffic
 npm.cmd run test:browser -- --traffic-live
 ```
 
-## ?? ?? ?? ??
+## 최초 구현 변경 파일 목록
 
 <details>
-<summary>?? ?? ??</summary>
+<summary>전체 변경 파일</summary>
 
 - `backend/.gitignore`
 - `backend/build.gradle`

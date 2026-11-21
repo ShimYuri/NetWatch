@@ -10,5 +10,8 @@ public class DeviceMetricPublisher {
     public DeviceMetricPublisher(CommittedMessagePublisher publisher) { this.publisher = publisher; }
     public void publishDeviceMetric(Device device, MonitoringSample sample) {
         publisher.send("/topic/metrics", DeviceMetricResponse.from(device, sample));
+        if (sample.dataSource() == com.netwatch.backend.device.CollectionMode.PING)
+            publisher.send("/topic/connected-devices", new com.netwatch.backend.connected.ConnectedModels.Change(
+                "CONNECTED_DEVICES_CHANGED", "PING", null, 0, java.time.Instant.now()));
     }
 }

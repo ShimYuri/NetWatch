@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface DiscoveryRepository extends JpaRepository<DiscoverySession, Long> {
+  Optional<DiscoverySession> findTopByGatewayAndPassiveCidrAndInterfaceNameOrderByIdDesc(String gateway, String cidr, String iface);
+
   List<DiscoverySession> findTop30ByOrderByIdDesc();
 
   List<DiscoverySession> findTop30ByIdLessThanOrderByIdDesc(Long before);

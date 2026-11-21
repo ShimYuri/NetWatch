@@ -27,11 +27,7 @@ import {
 } from '../utils/discovery'
 import { formatDate, formatLatency, typeLabel } from '../utils/format'
 import { DeviceForm } from '../components/devices/DeviceForm'
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from '../components/ui/PageState'
+import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState'
 import { Icon } from '../components/ui/Icon'
 import '../components/discovery/discovery.css'
 
@@ -39,8 +35,7 @@ export default function DiscoveryPage() {
   const { devices, refresh } = useMonitoring()
   const [params, setParams] = useSearchParams()
   const requestedId = Number(params.get('session'))
-  const selectedId =
-    Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null
+  const selectedId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null
   const [options, setOptions] = useState<DiscoveryScopeResponse | null>(null)
   const [history, setHistory] = useState<DiscoverySession[]>([])
   const [session, setSession] = useState<DiscoverySession | null>(null)
@@ -72,7 +67,6 @@ export default function DiscoveryPage() {
           getDiscoveryHistory(controller.signal),
         ])
         if (controller.signal.aborted) return
-        // DHCP·인터페이스 변경 후에는 이전 체크박스 승인을 절대 재사용하지 않는다.
         if (lastFingerprint.current !== scope.scope.fingerprint) {
           setApproval(null)
           lastFingerprint.current = scope.scope.fingerprint
@@ -106,8 +100,7 @@ export default function DiscoveryPage() {
         if (controller.signal.aborted) return
         setSession((current) => mergeDiscovery(current, incoming))
         setDetailError(null)
-        if (isDiscoveryRunning(incoming))
-          timer = setTimeout(() => void load(), 1000)
+        if (isDiscoveryRunning(incoming)) timer = setTimeout(() => void load(), 1000)
       } catch (cause) {
         if (!controller.signal.aborted) {
           setDetailError(getApiError(cause))
@@ -122,55 +115,38 @@ export default function DiscoveryPage() {
     }
   }, [id, retry])
   const current = session?.id === id ? session : null
-  const activeRun = isDiscoveryRunning(current)
-    ? current
-    : history.find(isDiscoveryRunning)
+  const activeRun = isDiscoveryRunning(current) ? current : history.find(isDiscoveryRunning)
   const scope = options?.scope
   const latestStart = Math.max(
     history[0] ? Date.parse(history[0].startedAt) : 0,
     current ? Date.parse(current.startedAt) : 0,
   )
-  const cooldown = (ms: number) =>
-    Math.max(0, Math.ceil((latestStart + ms - now) / 1000))
+  const cooldown = (ms: number) => Math.max(0, Math.ceil((latestStart + ms - now) / 1000))
   const rows = useMemo(
     () => filterDiscoveryCandidates(current?.candidates ?? [], query, status),
     [current, query, status],
   )
   const inspected = current?.candidates.find((c) => c.id === inspectedId)
   async function start(active: boolean) {
-    if (
-      !scope ||
-      posting ||
-      activeRun ||
-      (active && approval !== scope.fingerprint)
-    )
-      return
+    if (!scope || posting || activeRun || (active && approval !== scope.fingerprint)) return
     const controller = new AbortController()
     request.current = controller
     setPosting(true)
     setError(null)
     try {
       const created = active
-        ? await startActiveDiscovery(
-            scope.fingerprint,
-            scope.activeCidr!,
-            controller.signal,
-          )
+        ? await startActiveDiscovery(scope.fingerprint, scope.activeCidr!, controller.signal)
         : await startPassiveDiscovery(scope.fingerprint, controller.signal)
       if (controller.signal.aborted) return
       setSession(created)
-      setHistory((items) =>
-        [created, ...items.filter((s) => s.id !== created.id)].slice(0, 30),
-      )
+      setHistory((items) => [created, ...items.filter((s) => s.id !== created.id)].slice(0, 30))
       setParams({ session: String(created.id) })
       setApproval(null)
       setQuery('')
       setStatus('')
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(
-          `${getApiError(cause)} 실행이 시작됐을 수 있으니 이력을 먼저 확인하세요.`,
-        )
+        setError(`${getApiError(cause)} 실행이 시작됐을 수 있으니 이력을 먼저 확인하세요.`)
         setRetry((n) => n + 1)
       }
     } finally {
@@ -197,8 +173,7 @@ export default function DiscoveryPage() {
   }
   function registeredId(candidate: DiscoveryCandidate) {
     return (
-      devices.find((d) => d.ipAddress === candidate.ipAddress)?.id ??
-      candidate.monitoredDeviceId
+      devices.find((d) => d.ipAddress === candidate.ipAddress)?.id ?? candidate.monitoredDeviceId
     )
   }
   return (
@@ -209,25 +184,17 @@ export default function DiscoveryPage() {
           <h1>
             네트워크 탐색<span className="heading-dot">.</span>
           </h1>
-          <p>
-            개인 LAN의 관측 후보를 검토하고, 필요한 장비만 관제에 연결하세요.
-          </p>
+          <p>개인 LAN의 관측 후보를 검토하고, 필요한 장비만 관제에 연결하세요.</p>
         </div>
         <span className="source-badge">IPv4 · 수동 실행</span>
       </div>
-      <section
-        className="panel discovery-scope"
-        aria-labelledby="discovery-scope-title"
-      >
+      <section className="panel discovery-scope" aria-labelledby="discovery-scope-title">
         <div className="discovery-section-heading">
           <div>
             <span className="eyebrow">APPROVED LOCAL SCOPE</span>
             <h2 id="discovery-scope-title">현재 인터페이스와 탐색 범위</h2>
           </div>
-          <button
-            className="button secondary"
-            onClick={() => setRetry((n) => n + 1)}
-          >
+          <button className="button secondary" onClick={() => setRetry((n) => n + 1)}>
             <Icon name="refresh" size={15} />
             범위·이력 새로고침
           </button>
@@ -265,8 +232,8 @@ export default function DiscoveryPage() {
           <div>
             <strong>기본 탐색 · 이웃 캐시 조회</strong>
             <p>
-              Windows에 이미 저장된 관측을 읽습니다. Ping을 보내지 않으며 캐시는
-              현재 온라인 상태를 보장하지 않습니다.
+              Windows에 이미 저장된 관측을 읽습니다. Ping을 보내지 않으며 캐시는 현재 온라인 상태를
+              보장하지 않습니다.
             </p>
           </div>
           <button
@@ -286,25 +253,19 @@ export default function DiscoveryPage() {
         <details className="discovery-active-options">
           <summary>능동 ICMP 탐색 · 범위 승인 후 실행</summary>
           <p>
-            선택된 사설망의 최대 /24 범위에서 실행 PC·네트워크·브로드캐스트
-            주소를 제외합니다. 공인망·VPN·가상 어댑터·다른 서브넷·포트 스캔·SNMP
-            요청은 탐색 대상에 포함하지 않습니다.
+            선택된 사설망의 최대 /24 범위에서 실행 PC·네트워크·브로드캐스트 주소를 제외합니다.
+            공인망·VPN·가상 어댑터·다른 서브넷·포트 스캔·SNMP 요청은 탐색 대상에 포함하지 않습니다.
           </p>
           <label className="discovery-approval">
             <input
               type="checkbox"
               checked={Boolean(scope && approval === scope.fingerprint)}
               disabled={!scope?.activeAllowed || Boolean(activeRun) || posting}
-              onChange={(e) =>
-                setApproval(
-                  e.target.checked && scope ? scope.fingerprint : null,
-                )
-              }
+              onChange={(e) => setApproval(e.target.checked && scope ? scope.fingerprint : null)}
             />
             <span>
-              <strong>{scope?.activeCidr ?? '범위 확인 필요'}</strong>는
-              소유·관리 권한이 있는 개인 네트워크이며, 최대{' '}
-              {scope?.targetCount ?? 0}개 주소에 ICMP 요청을 보내는 데
+              <strong>{scope?.activeCidr ?? '범위 확인 필요'}</strong>는 소유·관리 권한이 있는 개인
+              네트워크이며, 최대 {scope?.targetCount ?? 0}개 주소에 ICMP 요청을 보내는 데
               동의합니다. 인터페이스·서브넷 변경 시 다시 승인합니다.
             </span>
           </label>
@@ -324,9 +285,8 @@ export default function DiscoveryPage() {
               승인한 범위 탐색
             </button>
             <span>
-              동시 최대 {options?.concurrency ?? 4}개 · 초당 최대{' '}
-              {options?.requestsPerSecond ?? 4}회 ·{' '}
-              {options ? options.probeTimeoutMs / 1000 : '—'}초/요청 · 전체 최대{' '}
+              동시 최대 {options?.concurrency ?? 4}개 · 초당 최대 {options?.requestsPerSecond ?? 4}
+              회 · {options ? options.probeTimeoutMs / 1000 : '—'}초/요청 · 전체 최대{' '}
               {options ? options.totalTimeoutMs / 1000 : '—'}초
               {cooldown(options?.cooldownMs ?? 30000) > 0
                 ? ` · 재실행 대기 ${cooldown(options?.cooldownMs ?? 30000)}초`
@@ -339,15 +299,12 @@ export default function DiscoveryPage() {
           {scope ? formatDate(scope.network.checkedAt) : '조회 중'}
         </p>
       </section>
-      {error && (
-        <ErrorState message={error} onRetry={() => setRetry((n) => n + 1)} />
-      )}
+      {error && <ErrorState message={error} onRetry={() => setRetry((n) => n + 1)} />}
       {loading && <LoadingState />}
       {activeRun && (
         <div className="notice discovery-running" role="status">
           <span>
-            탐색 #{activeRun.id}이 진행 중입니다. 화면 이동 후에도 서버의 승인된
-            작업은 계속됩니다.
+            탐색 #{activeRun.id}이 진행 중입니다. 화면 이동 후에도 서버의 승인된 작업은 계속됩니다.
           </span>
           <button
             className="button secondary"
@@ -360,8 +317,7 @@ export default function DiscoveryPage() {
       )}
       {detailError && (
         <div className="notice warning" role="alert">
-          {detailError} 마지막 조회 결과를 유지합니다. 실행 요청은 자동
-          재전송하지 않습니다.
+          {detailError} 마지막 조회 결과를 유지합니다. 실행 요청은 자동 재전송하지 않습니다.
         </div>
       )}
       <div className="discovery-workspace">
@@ -372,17 +328,11 @@ export default function DiscoveryPage() {
                 <div>
                   <span className="eyebrow">
                     SESSION #{current.id} ·{' '}
-                    {current.mode === 'PASSIVE'
-                      ? 'PASSIVE CACHE'
-                      : 'APPROVED ICMP'}
+                    {current.mode === 'PASSIVE' ? 'PASSIVE CACHE' : 'APPROVED ICMP'}
                   </span>
-                  <h2 aria-live="polite">
-                    {discoveryStateLabel[current.state]}
-                  </h2>
+                  <h2 aria-live="polite">{discoveryStateLabel[current.state]}</h2>
                 </div>
-                <span className="source-badge">
-                  관측 {current.resultCount}건 · 자동 등록 없음
-                </span>
+                <span className="source-badge">관측 {current.resultCount}건 · 자동 등록 없음</span>
               </div>
               <div className="discovery-progress">
                 <progress
@@ -398,20 +348,18 @@ export default function DiscoveryPage() {
                 <p role="status">{current.message}</p>
                 <small>
                   {formatDate(current.startedAt)} →{' '}
-                  {current.completedAt
-                    ? formatDate(current.completedAt)
-                    : '진행 중'}
+                  {current.completedAt ? formatDate(current.completedAt) : '진행 중'}
                 </small>
               </div>
               {scope && current.fingerprint !== scope.fingerprint && (
                 <div className="notice warning">
-                  현재와 다른 네트워크의 과거 이력입니다. 새 탐색에는 현재
-                  범위를 다시 승인해야 합니다.
+                  현재와 다른 네트워크의 과거 이력입니다. 새 탐색에는 현재 범위를 다시 승인해야
+                  합니다.
                 </div>
               )}
               <p className="discovery-caption">
-                관측 행은 물리 장비 수와 다릅니다. 같은 IP의 다른 MAC/출처는
-                별도 근거로 보존합니다. 미응답은 장비 부재를 확정하지 않습니다.
+                관측 행은 물리 장비 수와 다릅니다. 같은 IP의 다른 MAC/출처는 별도 근거로 보존합니다.
+                미응답은 장비 부재를 확정하지 않습니다.
               </p>
               <div className="filter-bar">
                 <label className="search-field">
@@ -429,13 +377,11 @@ export default function DiscoveryPage() {
                   onChange={(e) => setStatus(e.target.value)}
                 >
                   <option value="">모든 응답 상태</option>
-                  {Object.entries(discoveryResponseLabel).map(
-                    ([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ),
-                  )}
+                  {Object.entries(discoveryResponseLabel).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
                 <span className="muted small">{rows.length}개 표시</span>
               </div>
@@ -472,33 +418,21 @@ export default function DiscoveryPage() {
                               >
                                 {candidate.name ?? '종류 미확인 후보'}
                               </button>
-                              <span className="mono">
-                                {candidate.ipAddress}
-                              </span>
+                              <span className="mono">{candidate.ipAddress}</span>
                             </td>
                             <td>
-                              <span className="mono">
-                                {candidate.macAddress ?? '미확인'}
-                              </span>
+                              <span className="mono">{candidate.macAddress ?? '미확인'}</span>
                               <small>{typeLabel[candidate.type]}</small>
                             </td>
                             <td>
-                              <span>
-                                {discoveryMethodLabel[candidate.method]}
-                              </span>
+                              <span>{discoveryMethodLabel[candidate.method]}</span>
                               <small
                                 className={`discovery-response discovery-response-${candidate.responseStatus.toLowerCase()}`}
                               >
-                                {
-                                  discoveryResponseLabel[
-                                    candidate.responseStatus
-                                  ]
-                                }
+                                {discoveryResponseLabel[candidate.responseStatus]}
                               </small>
                               {candidate.neighborState && (
-                                <small>
-                                  Neighbor: {candidate.neighborState}
-                                </small>
+                                <small>Neighbor: {candidate.neighborState}</small>
                               )}
                             </td>
                             <td
@@ -520,17 +454,11 @@ export default function DiscoveryPage() {
                             </td>
                             <td>
                               {existing ? (
-                                <Link
-                                  className="text-link"
-                                  to={`/devices/${existing}`}
-                                >
+                                <Link className="text-link" to={`/devices/${existing}`}>
                                   동일 IP 등록됨 ↗
                                 </Link>
-                              ) : candidate.registrationState ===
-                                'ARCHIVED_IP' ? (
-                                <span className="muted small">
-                                  보관된 IP · 등록 차단
-                                </span>
+                              ) : candidate.registrationState === 'ARCHIVED_IP' ? (
+                                <span className="muted small">보관된 IP · 등록 차단</span>
                               ) : (
                                 <button
                                   className="button secondary"
@@ -559,10 +487,7 @@ export default function DiscoveryPage() {
             )
           )}
           {inspected && (
-            <section
-              className="panel discovery-candidate-detail"
-              aria-label="장비 후보 상세"
-            >
+            <section className="panel discovery-candidate-detail" aria-label="장비 후보 상세">
               <div className="panel-heading">
                 <h2>{inspected.ipAddress} · 관측 근거</h2>
                 <button
@@ -577,21 +502,18 @@ export default function DiscoveryPage() {
               <dl>
                 <dt>출처</dt>
                 <dd>
-                  {discoveryMethodLabel[inspected.method]} · 인터페이스{' '}
-                  {current?.interfaceName}
+                  {discoveryMethodLabel[inspected.method]} · 인터페이스 {current?.interfaceName}
                 </dd>
                 <dt>발견 시각</dt>
                 <dd>{formatDate(inspected.discoveredAt)}</dd>
                 <dt>MAC</dt>
-                <dd>
-                  {inspected.macAddress ?? '확인되지 않아 생성하지 않았습니다.'}
-                </dd>
+                <dd>{inspected.macAddress ?? '확인되지 않아 생성하지 않았습니다.'}</dd>
                 <dt>수집 오류</dt>
                 <dd>{inspected.errorCode ?? '오류 기록 없음'}</dd>
               </dl>
               <p>
-                동일 IP 등록 표시는 현재 IP 중복 여부이며 같은 물리 장비임을
-                확인한 결과가 아닙니다. IP 재할당·MAC 변경 가능성을 검토하세요.
+                동일 IP 등록 표시는 현재 IP 중복 여부이며 같은 물리 장비임을 확인한 결과가 아닙니다.
+                IP 재할당·MAC 변경 가능성을 검토하세요.
               </p>
             </section>
           )}
@@ -605,10 +527,7 @@ export default function DiscoveryPage() {
           </div>
           <p>최근 30건 · 로컬 DB 저장</p>
           {!history.length ? (
-            <EmptyState
-              title="이력 없음"
-              description="수동 실행 후 표시됩니다."
-            />
+            <EmptyState title="이력 없음" description="수동 실행 후 표시됩니다." />
           ) : (
             <ol>
               {history.map((item) => (
@@ -619,13 +538,10 @@ export default function DiscoveryPage() {
                     onClick={() => setParams({ session: String(item.id) })}
                   >
                     <strong>
-                      #{item.id} ·{' '}
-                      {item.mode === 'PASSIVE' ? '이웃 캐시' : '승인 ICMP'}
+                      #{item.id} · {item.mode === 'PASSIVE' ? '이웃 캐시' : '승인 ICMP'}
                     </strong>
                     <span>{discoveryStateLabel[item.state]}</span>
-                    <time dateTime={item.startedAt}>
-                      {formatDate(item.startedAt)}
-                    </time>
+                    <time dateTime={item.startedAt}>{formatDate(item.startedAt)}</time>
                   </button>
                 </li>
               ))}

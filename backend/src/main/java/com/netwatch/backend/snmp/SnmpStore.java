@@ -76,7 +76,7 @@ public class SnmpStore {
   @Transactional
   public void saveResult(long id, Instant approvedAt, Result result) {
     var d = devices.findActiveForUpdate(id).orElse(null);
-    if (d == null || !d.isSnmpEnabled()) return;
+    if (d == null || !d.isSnmpEnabled() || d.getCollectionMode() != CollectionMode.PING) return;
     var e = repository.findById(id).orElse(null);
     if (e == null
         || !e.enabled

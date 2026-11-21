@@ -254,4 +254,61 @@ class SnmpIntegrationTest {
     assertThrows(Exception.class, () -> service.collect(d.getId()));
     verifyNoInteractions(reader);
   }
+
+  @Test
+  void changingDeviceAndProfileIpRequiresFreshApproval() {
+    enable();
+    var changed = devices.findById(device.getId()).orElseThrow();
+    changed.configure(changed.getName(), changed.getType(), "192.168.50.3", null,
+        true, CollectionMode.PING, SimulationScenario.NORMAL);
+    devices.saveAndFlush(changed);
+    profile.setExpectedIp(changed.getIpAddress());
+    clearInvocations(reader);
+    assertEquals(State.STALE, service.view(changed.getId()).status());
+    assertThrows(Exception.class, () -> service.collect(changed.getId()));
+    verifyNoInteractions(reader);
+  }
+
+  @Test
+  void changingDeviceModeDuringReadStopsNextRequestAndDropsResult() throws Exception {
+    enable();
+    when(reader.read(any(), any())).thenAnswer(invocation -> {
+      var changed = devices.findById(device.getId()).orElseThrow();
+      changed.configure(changed.getName(), changed.getType(), changed.getIpAddress(), null,
+          true, CollectionMode.SIMULATION, SimulationScenario.NORMAL);
+      devices.saveAndFlush(changed);
+      ((Runnable) invocation.getArgument(1)).run();
+      fail("수집 모드가 바뀐 장비에는 다음 요청을 보내면 안 됩니다.");
+      return null;
+    });
+    var before = enrollments.findById(device.getId()).orElseThrow().lastCheckedAt;
+    service.collect(device.getId());
+    assertEquals(before, enrollments.findById(device.getId()).orElseThrow().lastCheckedAt);
+  }
+
+  @Test
+  void moreSpecificVpnRouteDuringReadStopsNextRequest() throws Exception {
+    enable();
+    when(reader.read(any(), any())).thenAnswer(invocation -> {
+      when(routes.routes()).thenReturn(List.of(
+          new DiscoveryNetworkReader.Route(12, Ipv4Subnet.parse("0.0.0.0/0"), "192.168.50.1", 25),
+          new DiscoveryNetworkReader.Route(12, Ipv4Subnet.parse("192.168.50.0/24"), "0.0.0.0", 25),
+          new DiscoveryNetworkReader.Route(7, Ipv4Subnet.parse("192.168.50.2/32"), "0.0.0.0", 1)));
+      ((Runnable) invocation.getArgument(1)).run();
+      fail("대상이 VPN 경로로 바뀌면 다음 요청을 보내면 안 됩니다.");
+      return null;
+    });
+    assertEquals(State.STALE, service.collect(device.getId()).status());
+  }
+
+  @Test
+  void changedProfileRequiresFreshApprovalEvenWhenAddressIsSame() {
+    enable();
+    properties.getProfiles().remove("test");
+    properties.getProfiles().put("replacement", profile);
+    clearInvocations(reader);
+    assertEquals(State.STALE, service.view(device.getId()).status());
+    assertThrows(Exception.class, () -> service.collect(device.getId()));
+    verifyNoInteractions(reader);
+  }
 }
